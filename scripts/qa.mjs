@@ -53,6 +53,28 @@ async function flow(browser, name, ctxOpts) {
   await page.waitForTimeout(500)
   await page.screenshot({ path: path.join(out, `${name}-5-decorated.png`) })
 
+  // reframe: switch to the grid (tall slots), then drag photo 1's crop window and check the preview changes
+  await page.getByRole('button', { name: 'Coquette', exact: true }).click()
+  await page.getByRole('button', { name: 'Grid', exact: true }).click()
+  await page.getByRole('button', { name: /reframe them in photos/i }).click()
+  await page.waitForTimeout(500)
+  const before = await page.evaluate(() => document.querySelector('canvas')?.toDataURL())
+  await page.getByRole('button', { name: 'Reframe photo 1' }).click()
+  const win = page.getByRole('slider', { name: /crop position/i })
+  const b = await win.boundingBox()
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(b.x + b.width / 2 + 200, b.y + b.height / 2, { steps: 5 })
+  await page.mouse.up()
+  await page.screenshot({ path: path.join(out, `${name}-7-reframe.png`) })
+  await page.getByRole('button', { name: 'done', exact: true }).click()
+  await page.waitForTimeout(600)
+  const after = await page.evaluate(() => document.querySelector('canvas')?.toDataURL())
+  if (before === after) problems.push(`[${name}] reframe did not change the preview`)
+  else log(name, 'reframe changed the crop ✓')
+  await page.screenshot({ path: path.join(out, `${name}-8-reframed.png`) })
+  await page.getByRole('tab', { name: /frames/i }).click()
+
   for (const theme of ['Disposable', 'Scrapbook', 'Cherry Picnic', 'Mochi Pop', 'Daydream', 'Starry Night', 'Clean Girl', 'Coquette']) {
     await page.getByRole('button', { name: theme, exact: true }).click()
     await page.waitForTimeout(250)

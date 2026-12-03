@@ -8,6 +8,7 @@ import { fileToCanvas } from '../lib/camera'
 import { buzz } from '../lib/fx'
 import StickerLayer from './StickerLayer'
 import SaveSheet from './SaveSheet'
+import Reframe from './Reframe'
 import Logo from './Logo'
 
 interface Props {
@@ -46,7 +47,9 @@ export default function Studio({ shots, setShots, design, setDesign, onRetake, o
 
   // Render everything except the draggable stickers into the preview canvas.
   const { stickers: _ignored, ...rest } = design
-  const renderKey = JSON.stringify({ ...rest, date: design.date.toDateString(), shots: shots.map((s) => s.id) })
+  const renderKey = JSON.stringify({ ...rest, date: design.date.toDateString(), shots: shots.map((s) => [s.id, s.focus]) })
+  const [reframing, setReframing] = useState<number | null>(null)
+  const [layoutHint, setLayoutHint] = useState(false)
   useEffect(() => {
     const id = requestAnimationFrame(() => {
       const c = canvasRef.current
@@ -204,12 +207,23 @@ export default function Studio({ shots, setShots, design, setDesign, onRetake, o
                         type="button"
                         className="chip"
                         aria-pressed={design.layout === id}
-                        onClick={() => update({ layout: id })}
+                        onClick={() => {
+                          if (id !== design.layout && Math.abs(cellAspect(LAYOUTS[id]) - cellAspect(L)) > 0.15) setLayoutHint(true)
+                          update({ layout: id })
+                        }}
                       >
                         {LAYOUTS[id].name}
                       </button>
                     ))}
                   </div>
+                  {layoutHint && (
+                    <p className="mt-2 text-xs text-mocha">
+                      this layout crops photos differently —{' '}
+                      <button type="button" className="font-semibold text-berry underline" onClick={() => setTab('photos')}>
+                        reframe them in Photos
+                      </button>
+                    </p>
+                  )}
                 </div>
               )}
             </div>
@@ -346,6 +360,7 @@ export default function Studio({ shots, setShots, design, setDesign, onRetake, o
                     mirror={design.mirror}
                     inUse={i < L.shots}
                     onRetake={() => onRetake(i)}
+                    onReframe={() => setReframing(i)}
                     onMove={(dir) =>
                       setShots((prev) => {
                         const j = i + dir
@@ -380,6 +395,19 @@ export default function Studio({ shots, setShots, design, setDesign, onRetake, o
       </aside>
 
       {saving && <SaveSheet shots={shots} design={design} onClose={() => setSaving(false)} />}
+      {reframing !== null && shots[reframing] && (
+        <Reframe
+          shot={shots[reframing]}
+          index={reframing}
+          aspect={cellAspect(L)}
+          mirror={design.mirror}
+          onSave={(focus) => {
+            const i = reframing
+            setShots((prev) => prev.map((p, k) => (k === i ? { ...p, focus } : p)))
+          }}
+          onClose={() => setReframing(null)}
+        />
+      )}
     </div>
   )
 }
@@ -406,6 +434,7 @@ function PhotoTile({
   inUse,
   count,
   onRetake,
+  onReframe,
   onMove,
   onReplace,
 }: {
@@ -415,10 +444,11 @@ function PhotoTile({
   inUse: boolean
   count: number
   onRetake: () => void
+  onReframe: () => void
   onMove: (dir: -1 | 1) => void
   onReplace: (f: File) => void
 }) {
-  const url = useMemo(() => renderPhoto(shot.canvas, 160, 160, 'none', 1, mirror).toDataURL('image/jpeg', 0.8), [shot, mirror])
+  const url = useMemo(() => renderPhoto(shot.canvas, 160, 160, 'none', 1, mirror, shot.focus).toDataURL('image/jpeg', 0.8), [shot, mirror])
   const fileRef = useRef<HTMLInputElement>(null)
   return (
     <div className={`flex flex-col gap-1 ${inUse ? '' : 'opacity-50'}`}>
@@ -426,9 +456,20 @@ function PhotoTile({
         <img src={url} alt={`Photo ${index + 1}`} className="aspect-square w-full rounded-xl object-cover ring-2 ring-blush" />
         <span className="absolute top-1 left-1 grid h-5 w-5 place-items-center rounded-full bg-white text-[11px] font-bold">{index + 1}</span>
       </div>
-      <button type="button" className="rounded-full bg-blush py-1 text-[11px] font-semibold" onClick={onRetake}>
-        retake
-      </button>
+      <div className="flex gap-1">
+        <button type="button" className="flex-1 rounded-full bg-blush py-1 text-[11px] font-semibold" onClick={onRetake} aria-label={`Retake photo ${index + 1}`}>
+          retake
+        </button>
+        <button
+          type="button"
+          className="flex-1 rounded-full bg-blush py-1 text-[11px] font-semibold"
+          onClick={onReframe}
+          disabled={!inUse}
+          aria-label={`Reframe photo ${index + 1}`}
+        >
+          ✥ crop
+        </button>
+      </div>
       <div className="flex justify-between text-[11px]">
         <button type="button" disabled={index === 0} onClick={() => onMove(-1)} className="px-1 disabled:opacity-30" aria-label={`Move photo ${index + 1} earlier`}>
           ◀

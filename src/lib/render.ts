@@ -1,6 +1,6 @@
 import { FONTS, THEME_MAP, formatDate, inkFor, type PlacedSticker, type FontKey } from './themes'
 import { LAYOUTS, type Layout, type LayoutId, type Rect } from './layouts'
-import { makeCanvas, renderPhoto, type FilterId } from './filters'
+import { CENTER, makeCanvas, renderPhoto, type FilterId, type Focus } from './filters'
 import { stickerCanvas } from './stickers'
 import { BRAND } from '../config'
 import { localDateStamp } from './export'
@@ -8,6 +8,8 @@ import { localDateStamp } from './export'
 export interface Shot {
   id: string
   canvas: HTMLCanvasElement
+  /** Which part of the photo to keep when a layout crops it (set via "reframe"). Default: centre. */
+  focus?: Focus
 }
 
 export interface Design {
@@ -28,13 +30,14 @@ export interface Design {
 const photoCache = new Map<string, HTMLCanvasElement>()
 
 function cachedPhoto(shot: Shot, w: number, h: number, filter: FilterId, mirror: boolean, seed: number) {
-  const key = `${shot.id}|${filter}|${Math.round(w)}x${Math.round(h)}|${mirror ? 1 : 0}`
+  const f = shot.focus ?? CENTER
+  const key = `${shot.id}|${filter}|${Math.round(w)}x${Math.round(h)}|${mirror ? 1 : 0}|${f.x.toFixed(3)},${f.y.toFixed(3)}`
   let c = photoCache.get(key)
   if (!c) {
     // Kept small on purpose: older iPhones cap total canvas memory (~256-384 MB) and silently draw
     // blank images past it. 16 covers 4 photos × preview + one export size without hoarding.
     if (photoCache.size >= 16) photoCache.delete(photoCache.keys().next().value!)
-    c = renderPhoto(shot.canvas, w, h, filter, seed, mirror)
+    c = renderPhoto(shot.canvas, w, h, filter, seed, mirror, f)
     photoCache.set(key, c)
   }
   return c

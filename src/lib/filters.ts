@@ -82,9 +82,26 @@ export function makeCanvas(w: number, h: number) {
   return c
 }
 
+export interface Focus {
+  x: number
+  y: number
+}
+export const CENTER: Focus = { x: 0.5, y: 0.5 }
+
+/** The part of a srcW×srcH photo that fills a box of aspect `tr`, positioned by `focus`. */
+export function cropBox(srcW: number, srcH: number, tr: number, focus: Focus = CENTER) {
+  let sw = srcW
+  let sh = srcH
+  if (srcW / srcH > tr) sw = srcH * tr
+  else sh = srcW / tr
+  const clamp = (v: number) => Math.min(1, Math.max(0, v))
+  return { sx: (srcW - sw) * clamp(focus.x), sy: (srcH - sh) * clamp(focus.y), sw, sh }
+}
+
 /**
  * Crop `src` to cover a w×h box, apply a filter and return a new canvas.
- * `mirror` flips horizontally (selfie mode).
+ * `mirror` flips horizontally (selfie mode). `focus` picks which part of the photo the crop keeps
+ * (0..1 on each axis of the original photo; 0.5/0.5 = centre).
  */
 export function renderPhoto(
   src: HTMLCanvasElement,
@@ -93,19 +110,13 @@ export function renderPhoto(
   filterId: FilterId,
   seed = 7,
   mirror = false,
+  focus: Focus = CENTER,
 ): HTMLCanvasElement {
   w = Math.round(w)
   h = Math.round(h)
   const out = makeCanvas(w, h)
   const ctx = out.getContext('2d', { willReadFrequently: true })!
-  const sr = src.width / src.height
-  const tr = w / h
-  let sw = src.width
-  let sh = src.height
-  if (sr > tr) sw = src.height * tr
-  else sh = src.width / tr
-  const sx = (src.width - sw) / 2
-  const sy = (src.height - sh) / 2
+  const { sx, sy, sw, sh } = cropBox(src.width, src.height, w / h, focus)
   ctx.imageSmoothingQuality = 'high'
   ctx.save()
   if (mirror) {

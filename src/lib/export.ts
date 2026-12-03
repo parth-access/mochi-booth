@@ -121,7 +121,7 @@ export async function makeGif(shots: Shot[], filter: FilterId, mirror: boolean, 
   for (let i = 0; i < shots.length; i++) {
     ctx.fillStyle = bg
     ctx.fillRect(0, 0, W, H)
-    const p = renderPhoto(shots[i].canvas, W - pad * 2, H - pad * 2, filter, i * 101 + 7, mirror)
+    const p = renderPhoto(shots[i].canvas, W - pad * 2, H - pad * 2, filter, i * 101 + 7, mirror, shots[i].focus)
     ctx.save()
     ctx.beginPath()
     ctx.roundRect(pad, pad, W - pad * 2, H - pad * 2, 20)
