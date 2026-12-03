@@ -25,7 +25,32 @@
 
 **Verification:** `npm run build` and `npm run lint` are clean. `scripts/qa.mjs` (Playwright, fake camera, phone + laptop) ran the full flow and every export downloaded with no console errors. Bugs 1–3 are timing races that a fake camera can't trigger reliably, so they still need a quick check on a real phone.
 
-## Round 2 (planned)
-- Drag-to-reframe each photo in the studio (finding 6).
-- A fresh reviewer pass on visual design against the research: hero, first-run, and frame variety.
-- Real-device check on iPhone Safari and Android Chrome: booth races, share sheet, and printing.
+## Round 2 (2026-12-04)
+
+**Reviewer:** an independent design reviewer who was given the research, the spec, the round 1 log and 19 screenshots (phone, laptop, every theme, real exports). The question it judged against: "would a 19-year-old post this strip?"
+
+**What the reviewer said works well:** the editorial coquette home hero (Instrument Serif + Caveat + fanned strips), the clear save sheet, and Scrapbook and Cherry Picnic as frames with a real point of view.
+
+| # | Finding | Effort | Change made |
+|---|---|---|---|
+| R1-6 | (carried over) layout switch crops photos hard | M | **Drag-to-reframe:** Photos → **✥ crop** opens the whole photo with a draggable crop window (arrow keys also work; it's an ARIA slider). The focus is saved per photo in original-photo coordinates, so it survives layout changes and is used by every export and the GIF. Switching to a layout with a very different slot shape shows a "reframe them in Photos" hint. The QA script now checks that the preview changes. |
+| 1 | Coquette (the lead frame) read as a flat pink template, with lace almost invisible | M | Bigger scallops (18/24 px), a second eyelet ring down the sides, a dashed `#FFB0C8` stitch line, a **lace doily** behind the caption, and a bigger corner bow. |
+| 2 | Frame picker shows flat swatches, which hides the design work | M | **Deferred** (backlog): render live mini previews. |
+| 3 | Cyber Angel wasn't Y2K; Disposable stamped only the last photo | S–M | Cyber Angel now has a **chrome caption** (silver gradient, purple outline, glow) in Pacifico, plus an orange VT323 **digicam date stamp on every photo**. Disposable stamps every photo too. |
+| 4 | Story export was flat and blended into its background | S | Cream dotted-paper backdrop (dark for Disposable / Starry Night), a 4° tilt, **washi tape** on top, and 290 px kept clear top and bottom for Instagram's UI. |
+| 5 | Home hero uses emoji faces, which reads as placeholder art | M | **Needs Parth:** real photos of friends (yours, with consent) for the hero strips. Not something to fake or scrape. |
+| 6 | New stickers landed on faces | S | New stickers land on photo corners or the caption area's side corners. Word stickers sit across the gap between two photos. |
+| 7 | Camera screen wastes space; 💡 button unlabeled | S | The button is now labelled "poses". The bigger preview is **deferred**: it changes the booth's layout maths and needs real-device testing first. |
+| 8 | Frame labels showed through the tab bar; sticker handles stayed after switching frames | S | Tab bar is solid white with padding. Changing tab or frame deselects the sticker. |
+| – | Emoji used as UI icons; Fredoka everywhere; Clean Girl vs a dark-lace seasonal theme | M | **Deferred** to the post-launch backlog. |
+| – | Every strip defaults to "besties ♡" | – | Not a bug: the default caption is empty. "besties ♡" came from the QA script. |
+
+**Verification:** `npm run build` and `npm run lint` are clean. `scripts/qa.mjs` passes on phone and laptop, including the new reframe check, with every export downloaded and no console errors. I checked the Coquette, Cyber Angel and Story output by eye.
+
+## Backlog (after launch)
+- Live mini previews in the frame picker.
+- Real photos in the home hero (needs Parth's photos).
+- Custom line icons in place of emoji on the save sheet and booth.
+- A bigger camera preview on phones, tested on devices.
+- Seasonal "Vamp Romantic" dark-lace theme (reskin Starry Night).
+- Remote "long-distance" booth with friends (WebRTC), the best v2 candidate from the spec.

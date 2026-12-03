@@ -65,11 +65,31 @@ export default function Studio({ shots, setShots, design, setDesign, onRetake, o
 
   const addSticker = (id: string) => {
     const strip = L.width <= 600
+    const word = id.startsWith('w-')
+    // Land new stickers where faces and the caption aren't: the caption area's side corners, or hugging
+    // a photo's corner. Word stickers sit across the gap between two photos. Users can drag them after.
+    const r = Math.random()
+    const side = Math.random() < 0.5
+    const cell = L.cells[Math.floor(Math.random() * L.cells.length)]
+    let pos: { x: number; y: number }
+    if (word) {
+      const k = Math.floor(Math.random() * Math.max(1, L.cells.length - 1))
+      const a = L.cells[k]
+      const b = L.cells[Math.min(k + 1, L.cells.length - 1)]
+      const gapY = b === a ? a.y + a.h : (a.y + a.h + b.y) / 2
+      pos = { x: 0.5 + (Math.random() - 0.5) * 0.2, y: gapY / L.height }
+    } else if (r < 0.35) {
+      pos = { x: side ? 0.15 : 0.85, y: (L.footer.y + L.footer.h * (0.25 + Math.random() * 0.5)) / L.height }
+    } else {
+      pos = {
+        x: (side ? cell.x + cell.w * 0.06 : cell.x + cell.w * 0.94) / L.width,
+        y: (cell.y + cell.h * (Math.random() < 0.5 ? 0.12 : 0.88)) / L.height,
+      }
+    }
     const s: PlacedSticker = {
       uid: `st${uid++}`,
       id,
-      x: 0.3 + Math.random() * 0.4,
-      y: strip ? 0.15 + Math.random() * 0.6 : 0.2 + Math.random() * 0.55,
+      ...pos,
       size: id.startsWith('w-') ? (strip ? 0.62 : 0.34) : strip ? 0.34 : 0.18,
       rot: Math.round((Math.random() - 0.5) * 30),
     }
@@ -140,14 +160,17 @@ export default function Studio({ shots, setShots, design, setDesign, onRetake, o
 
       {/* controls */}
       <aside className="z-30 flex shrink-0 flex-col rounded-t-[28px] bg-white/95 pb-[max(0.75rem,env(safe-area-inset-bottom))] ring-2 ring-blush backdrop-blur md:static md:w-[400px] md:rounded-[28px] md:pb-4 md:shadow-soft">
-        <nav className="flex gap-1 overflow-x-auto px-3 pt-3 no-scrollbar" role="tablist" aria-label="Decorate">
+        <nav className="relative z-10 flex gap-1 overflow-x-auto rounded-t-[28px] bg-white px-3 pt-3 pb-2 no-scrollbar" role="tablist" aria-label="Decorate">
           {TABS.map((t) => (
             <button
               key={t.id}
               type="button"
               role="tab"
               aria-selected={tab === t.id}
-              onClick={() => setTab(t.id)}
+              onClick={() => {
+                setTab(t.id)
+                setSelected(null)
+              }}
               className={`flex min-w-[64px] flex-1 flex-col items-center gap-0.5 rounded-2xl px-2 py-2 text-xs font-semibold transition ${
                 tab === t.id ? 'bg-blush text-cherry' : 'text-mocha hover:bg-cream'
               }`}
@@ -169,7 +192,10 @@ export default function Studio({ shots, setShots, design, setDesign, onRetake, o
                     key={t.id}
                     type="button"
                     aria-pressed={design.theme === t.id}
-                    onClick={() => update({ theme: t.id })}
+                    onClick={() => {
+                      update({ theme: t.id })
+                      setSelected(null)
+                    }}
                     className="group flex flex-col items-center gap-1 text-center"
                     title={t.vibe}
                   >

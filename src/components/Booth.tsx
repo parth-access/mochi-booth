@@ -249,7 +249,7 @@ export default function Booth({ layout, count, retakeIndex, onDone, onExit }: Pr
             ⏱ {timer}s
           </button>
           <button type="button" className="chip" aria-pressed={posesOn} onClick={() => setPosesOn(!posesOn)} disabled={running}>
-            💡<span className="hidden sm:inline">poses</span>
+            💡<span>poses</span>
           </button>
         </div>
 

@@ -31,6 +31,8 @@ export interface Theme {
   bg: (ctx: CanvasRenderingContext2D, L: Layout, w: number, h: number, custom: string) => void
   photo: { radius: number; border: number; borderColor: string; shadow?: boolean; tilt?: number }
   text: string
+  /** 'chrome' = Y2K metallic caption (gradient fill + coloured outline in `text`). */
+  textStyle?: 'chrome'
   font: FontKey
   dateStyle: 'dots' | 'words' | 'stamp'
   deco?: (L: Layout) => Omit<PlacedSticker, 'uid'>[]
@@ -71,8 +73,57 @@ function seeded(seed: number) {
   }
 }
 
-function scallopEdge(ctx: CanvasRenderingContext2D, w: number, h: number, color: string) {
-  const r = 14
+/** Orange digicam date stamp in the bottom-right of every photo (Y2K / disposable look). */
+function stampDates(ctx: CanvasRenderingContext2D, L: Layout, dateText: string) {
+  if (!dateText) return
+  for (const c of L.cells) {
+    const size = Math.round(c.w * (isStrip(L) ? 0.075 : 0.065))
+    ctx.font = `400 ${size}px 'VT323', monospace`
+    ctx.textAlign = 'right'
+    ctx.textBaseline = 'bottom'
+    ctx.shadowColor = 'rgba(255,120,30,0.9)'
+    ctx.shadowBlur = size * 0.35
+    ctx.fillStyle = '#ff9a3d'
+    ctx.fillText(dateText, c.x + c.w - size * 0.6, c.y + c.h - size * 0.35)
+  }
+  ctx.shadowBlur = 0
+}
+
+/** A white lace doily behind the caption: scalloped rim, eyelet ring and a stitched inner line. */
+function doily(ctx: CanvasRenderingContext2D, f: Rect) {
+  const cx = f.x + f.w / 2
+  const cy = f.y + f.h * 0.5
+  const a = f.w * 0.42
+  const b = f.h * 0.4
+  const n = 44
+  const sr = Math.min(a, b) * 0.16
+  ctx.fillStyle = 'rgba(255,255,255,0.92)'
+  for (let i = 0; i < n; i++) {
+    const t = (i / n) * Math.PI * 2
+    ctx.beginPath()
+    ctx.arc(cx + Math.cos(t) * a, cy + Math.sin(t) * b, sr, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  ctx.beginPath()
+  ctx.ellipse(cx, cy, a, b, 0, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.fillStyle = '#ffd6e3'
+  for (let i = 0; i < n; i++) {
+    const t = ((i + 0.5) / n) * Math.PI * 2
+    ctx.beginPath()
+    ctx.arc(cx + Math.cos(t) * (a - sr * 1.6), cy + Math.sin(t) * (b - sr * 1.6), sr * 0.32, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  ctx.strokeStyle = '#ffc2d6'
+  ctx.lineWidth = Math.max(2, sr * 0.18)
+  ctx.setLineDash([sr * 0.7, sr * 0.5])
+  ctx.beginPath()
+  ctx.ellipse(cx, cy, a - sr * 2.6, b - sr * 2.6, 0, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.setLineDash([])
+}
+
+function scallopEdge(ctx: CanvasRenderingContext2D, w: number, h: number, color: string, r = 14, stitch?: string) {
   ctx.fillStyle = color
   const dot = (x: number, y: number) => {
     ctx.beginPath()
@@ -94,6 +145,23 @@ function scallopEdge(ctx: CanvasRenderingContext2D, w: number, h: number, color:
     ctx.arc(x, r * 1.9, 3.2, 0, Math.PI * 2)
     ctx.arc(x, h - r * 1.9, 3.2, 0, Math.PI * 2)
     ctx.fill()
+  }
+  if (stitch) {
+    // second eyelet ring down the sides + a dashed stitch line, so it reads as lace, not dots
+    for (let y = r * 2; y < h - r; y += r * 2) {
+      ctx.beginPath()
+      ctx.arc(r * 1.9, y, 3.2, 0, Math.PI * 2)
+      ctx.arc(w - r * 1.9, y, 3.2, 0, Math.PI * 2)
+      ctx.fill()
+    }
+    const inset = r * 2.7
+    ctx.strokeStyle = stitch
+    ctx.lineWidth = 3
+    ctx.setLineDash([12, 9])
+    ctx.beginPath()
+    ctx.roundRect(inset, inset, w - inset * 2, h - inset * 2, r)
+    ctx.stroke()
+    ctx.setLineDash([])
   }
 }
 
@@ -119,19 +187,22 @@ export const THEMES: Theme[] = [
       const step = 70
       for (let y = 20; y < h; y += step)
         for (let x = ((y / step) % 2) * (step / 2) + 18; x < w; x += step) heartPath(ctx, x, y, 18)
-      scallopEdge(ctx, w, h, '#fff')
+      scallopEdge(ctx, w, h, '#fff', w <= 600 ? 18 : 24, '#ffb0c8')
     },
     photo: { radius: 22, border: 10, borderColor: '#ffffff', shadow: true },
     text: '#c2185b',
     font: 'serif',
     dateStyle: 'words',
+    after(ctx, L) {
+      doily(ctx, L.footer)
+    },
     deco: (L) => [
       // Pinned on photo 1's top-left corner like a ribbon, not over the middle where faces are.
       {
         id: 'bow',
         x: (L.cells[0].x + L.cells[0].w * 0.06) / L.width,
         y: (L.cells[0].y + L.cells[0].w * 0.02) / L.height,
-        size: isStrip(L) ? 0.3 : 0.15,
+        size: isStrip(L) ? 0.34 : 0.2,
         rot: -18,
       },
       corner(L, 'heart-pink', 0.12, (L.footer.y + L.footer.h * 0.5) / L.height, 0.08, -14),
@@ -155,8 +226,12 @@ export const THEMES: Theme[] = [
     },
     photo: { radius: 30, border: 8, borderColor: 'rgba(255,255,255,0.9)', shadow: true },
     text: '#5b3fd1',
-    font: 'round',
-    dateStyle: 'dots',
+    textStyle: 'chrome',
+    font: 'script',
+    dateStyle: 'stamp',
+    after(ctx, L, dateText) {
+      stampDates(ctx, L, dateText)
+    },
     deco: (L) => [
       corner(L, 'sparkle', 0.1, (L.cells[0].y + 6) / L.height, 0.1, 0),
       corner(L, 'sparkle-blue', 0.9, (L.cells[L.cells.length - 1].y + L.cells[L.cells.length - 1].h - 10) / L.height, 0.09, 0),
@@ -212,16 +287,7 @@ export const THEMES: Theme[] = [
     font: 'pixel',
     dateStyle: 'stamp',
     after(ctx, L, dateText) {
-      const c = L.cells[L.cells.length - 1]
-      const size = Math.round(c.w * (isStrip(L) ? 0.085 : 0.06))
-      ctx.font = `400 ${size}px 'VT323', monospace`
-      ctx.textAlign = 'right'
-      ctx.textBaseline = 'bottom'
-      ctx.shadowColor = 'rgba(255,120,30,0.9)'
-      ctx.shadowBlur = size * 0.35
-      ctx.fillStyle = '#ff9a3d'
-      ctx.fillText(dateText, c.x + c.w - size * 0.6, c.y + c.h - size * 0.4)
-      ctx.shadowBlur = 0
+      stampDates(ctx, L, dateText)
     },
   },
   {

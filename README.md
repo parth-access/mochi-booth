@@ -22,11 +22,11 @@ Laptop:
 
 - **Booth:** 3/5/10 s countdown, flash, shutter sound (mutable), auto-shoots 1–4 photos, pose prompts for groups, front/back camera, and upload-from-gallery as a fallback.
 - **Layouts:** classic strip ×4 (2×6"), mini strip ×3, grid ×4 (4×6"), polaroid.
-- **Decorate:** 10 frame themes, 8 filters, 32 die-cut stickers (drag / pinch / rotate), captions in 5 fonts, editable date, and retaking or reordering any single photo.
+- **Decorate:** 10 frame themes, 8 filters, 32 die-cut stickers (drag / pinch / rotate), captions in 5 fonts, editable date, retaking or reordering any single photo, and drag-to-reframe so nobody gets cropped out.
 - **Save:** HD PNG, IG/TikTok Story (1080×1920), 4×6 print sheet with two strips and a cut line, exact 2×6 at 300 DPI, GIF, and the original full-res photos. On phones it opens the native share sheet, so "Save Image" puts the photo straight into Photos.
 - **Privacy:** photos live in memory only. Close the tab and they're gone.
 
-More detail: [`docs/spec.md`](docs/spec.md) · research: [`docs/research.md`](docs/research.md) · review log: [`docs/review-log.md`](docs/review-log.md)
+More detail: [`docs/spec.md`](docs/spec.md) · research: [`docs/research.md`](docs/research.md) · review log: [`docs/review-log.md`](docs/review-log.md) · before launch: [`docs/device-checklist.md`](docs/device-checklist.md) (10 min on a real iPhone + Android)
 
 ---
 

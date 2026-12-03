@@ -155,8 +155,27 @@ export function renderDesign(shots: Shot[], design: Design, scale = 1, includeUs
   const cx = f.x + f.w / 2
   const base = Math.min(f.w * 0.15, f.h * 0.36) * font.scale
   if (caption) {
-    fitFont(ctx, caption, font.weight, font.css, base, f.w * 0.8)
-    ctx.fillText(caption, cx, f.y + f.h * (showFooterDate ? 0.4 : 0.5))
+    const size = fitFont(ctx, caption, font.weight, font.css, base, f.w * 0.8)
+    const cy = f.y + f.h * (showFooterDate ? 0.4 : 0.5)
+    if (theme.textStyle === 'chrome') {
+      // Y2K chrome: silver gradient fill with a coloured outline and a soft glow
+      const g = ctx.createLinearGradient(0, cy - size / 2, 0, cy + size / 2)
+      g.addColorStop(0, '#ffffff')
+      g.addColorStop(0.45, '#b8c6db')
+      g.addColorStop(0.55, '#8e9bb5')
+      g.addColorStop(1, '#ffffff')
+      ctx.save()
+      ctx.lineJoin = 'round'
+      ctx.lineWidth = size * 0.14
+      ctx.strokeStyle = ink
+      ctx.shadowColor = 'rgba(255,255,255,0.9)'
+      ctx.shadowBlur = size * 0.25
+      ctx.strokeText(caption, cx, cy)
+      ctx.shadowBlur = 0
+      ctx.fillStyle = g
+      ctx.fillText(caption, cx, cy)
+      ctx.restore()
+    } else ctx.fillText(caption, cx, cy)
   }
   if (showFooterDate) {
     const ds = caption ? base * 0.42 : base * 0.6
@@ -228,23 +247,39 @@ export function renderExport(kind: ExportKind, shots: Shot[], design: Design): E
   const H = 1920
   const c = makeCanvas(W, H)
   const ctx = c.getContext('2d')!
-  const theme = THEME_MAP[design.theme] ?? THEME_MAP.coquette
-  theme.bg(ctx, L, W, H, design.customColor)
-  ctx.fillStyle = 'rgba(255,255,255,0.35)'
+  // Contrasting dotted-paper backdrop (the strip's own background blended in before), a 4° tilt and
+  // a strip of washi tape. Top and bottom 250 px stay clear for Instagram's own UI.
+  const dark = design.theme === 'film' || design.theme === 'midnight'
+  ctx.fillStyle = dark ? '#2a1d24' : '#fff8f3'
   ctx.fillRect(0, 0, W, H)
+  ctx.fillStyle = dark ? 'rgba(255,194,214,0.16)' : 'rgba(255,143,177,0.32)'
+  for (let y = 18; y < H; y += 36)
+    for (let x = 18; x < W; x += 36) {
+      ctx.beginPath()
+      ctx.arc(x, y, 3, 0, Math.PI * 2)
+      ctx.fill()
+    }
   const img = renderDesign(shots, design, 2)
-  const maxH = H * 0.74
-  const maxW = W * 0.84
+  const maxH = H - 2 * 290
+  const maxW = W * 0.8
   const s = Math.min(maxW / img.width, maxH / img.height)
   const w = img.width * s
   const h = img.height * s
   ctx.save()
-  ctx.translate(W / 2, H / 2 + 10)
-  ctx.rotate(L.width <= 600 ? (-2.5 * Math.PI) / 180 : (-1.5 * Math.PI) / 180)
-  ctx.shadowColor = 'rgba(60,20,40,0.28)'
-  ctx.shadowBlur = 40
-  ctx.shadowOffsetY = 18
+  ctx.translate(W / 2, H / 2)
+  ctx.rotate((-4 * Math.PI) / 180)
+  ctx.shadowColor = 'rgba(60,20,40,0.3)'
+  ctx.shadowBlur = 44
+  ctx.shadowOffsetY = 20
   ctx.drawImage(img, -w / 2, -h / 2, w, h)
+  ctx.shadowColor = 'transparent'
+  // washi tape across the top edge
+  ctx.rotate((7 * Math.PI) / 180)
+  ctx.fillStyle = 'rgba(255,194,214,0.82)'
+  const tw = Math.min(260, w * 0.7)
+  ctx.fillRect(-tw / 2, -h / 2 - 34, tw, 70)
+  ctx.fillStyle = 'rgba(255,255,255,0.45)'
+  for (let x = -tw / 2 + 14; x < tw / 2; x += 34) ctx.fillRect(x, -h / 2 - 34, 14, 70)
   ctx.restore()
   return { canvas: c, dpi: null, filename: `${base}-story.png` }
 }
