@@ -1,0 +1,175 @@
+@import 'tailwindcss';
+
+@import '@fontsource/fredoka/400.css';
+@import '@fontsource/fredoka/500.css';
+@import '@fontsource/fredoka/600.css';
+@import '@fontsource/instrument-serif/400.css';
+@import '@fontsource/instrument-serif/400-italic.css';
+@import '@fontsource/caveat/700.css';
+@import '@fontsource/pacifico/400.css';
+@import '@fontsource/vt323/400.css';
+
+@theme {
+  --color-cream: #fff8f3;
+  --color-blush: #ffe4ec;
+  --color-petal: #ffc2d6;
+  --color-bubblegum: #ff8fb1;
+  --color-berry: #ff4f8b;
+  --color-cherry: #e0245e;
+  --color-butter: #fff1b5;
+  --color-sky: #cde7ff;
+  --color-lilac: #e4d7ff;
+  --color-mint: #c7f0d8;
+  --color-cocoa: #3a2630;
+  --color-mocha: #7a5a64;
+
+  --font-sans: 'Fredoka', ui-rounded, system-ui, sans-serif;
+  --font-serif: 'Instrument Serif', Georgia, serif;
+  --font-hand: 'Caveat', cursive;
+  --font-retro: 'Pacifico', cursive;
+  --font-pixel: 'VT323', monospace;
+
+  --shadow-soft: 0 10px 30px -10px rgb(224 36 94 / 0.25);
+  --shadow-pop: 0 4px 0 0 #3a2630;
+
+  --animate-float: float 6s ease-in-out infinite;
+  --animate-pop: pop 0.5s cubic-bezier(0.2, 1.6, 0.4, 1);
+  --animate-wiggle: wiggle 0.6s ease-in-out;
+  --animate-rise: rise 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+  --animate-develop: develop 1.1s ease-out both;
+
+  @keyframes float {
+    0%,
+    100% {
+      transform: translateY(0) rotate(var(--r, 0deg));
+    }
+    50% {
+      transform: translateY(-10px) rotate(var(--r, 0deg));
+    }
+  }
+  @keyframes pop {
+    0% {
+      transform: scale(0.3);
+      opacity: 0;
+    }
+    100% {
+      transform: scale(1);
+      opacity: 1;
+    }
+  }
+  @keyframes wiggle {
+    0%,
+    100% {
+      transform: rotate(0);
+    }
+    25% {
+      transform: rotate(-6deg);
+    }
+    75% {
+      transform: rotate(6deg);
+    }
+  }
+  @keyframes rise {
+    from {
+      transform: translateY(16px);
+      opacity: 0;
+    }
+    to {
+      transform: translateY(0);
+      opacity: 1;
+    }
+  }
+  @keyframes develop {
+    from {
+      filter: brightness(1.8) saturate(0) blur(6px);
+      opacity: 0.4;
+    }
+    to {
+      filter: none;
+      opacity: 1;
+    }
+  }
+}
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+    text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-cream font-sans text-cocoa antialiased;
+    background-image:
+      radial-gradient(circle at 1px 1px, rgb(255 143 177 / 0.22) 1.2px, transparent 0);
+    background-size: 22px 22px;
+    min-height: 100dvh;
+  }
+  button {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-berry);
+    outline-offset: 2px;
+    border-radius: 12px;
+  }
+}
+
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-3 font-semibold transition select-none active:translate-y-[2px] disabled:pointer-events-none disabled:opacity-50;
+}
+@utility btn-primary {
+  @apply btn bg-berry text-white;
+  box-shadow: 0 4px 0 0 var(--color-cherry);
+  &:active {
+    box-shadow: 0 2px 0 0 var(--color-cherry);
+  }
+}
+@utility btn-soft {
+  @apply btn bg-white text-cocoa ring-2 ring-petal hover:bg-blush;
+}
+@utility chip {
+  @apply inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-sm font-medium ring-2 ring-blush transition hover:ring-petal disabled:opacity-50;
+  &[aria-pressed='true'] {
+    @apply bg-berry text-white ring-berry;
+  }
+}
+@utility card {
+  @apply rounded-3xl bg-white/90 ring-2 ring-blush;
+  box-shadow: var(--shadow-soft);
+}
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Printing: only the chosen print sheet, at true physical size. */
+#print-root {
+  display: none;
+}
+@media print {
+  body {
+    background: none !important;
+  }
+  body > *:not(#print-root) {
+    display: none !important;
+  }
+  #print-root {
+    display: block !important;
+  }
+  #print-root img {
+    display: block;
+    width: var(--print-w);
+    height: var(--print-h);
+  }
+}
