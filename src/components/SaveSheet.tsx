@@ -228,8 +228,12 @@ export default function SaveSheet({ shots, design, onClose }: Props) {
               const p = pending
               setPending(null)
               const res = await shareFiles(p.files)
-              if (res === 'needs-tap') setPending(p)
-              else if (res !== 'cancelled') done(p.msg)
+              if (res === 'needs-tap') {
+                // Refused even right after a fresh tap, so it isn't about timing (e.g. the page is
+                // embedded somewhere that blocks sharing). Download instead of asking forever.
+                p.files.forEach((f) => downloadBlob(f, f.name))
+                done(p.msg)
+              } else if (res !== 'cancelled') done(p.msg)
             }}
           >
             ✨ it’s ready — tap to save

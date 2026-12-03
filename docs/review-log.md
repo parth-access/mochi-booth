@@ -2,7 +2,7 @@
 
 ## Round 1 (2026-12-04)
 
-**Reviewer:** Parth (board). Read all ~3,500 lines, ran the production build, and clicked through home, studio, the save sheet and the mobile layout, feeding in photos through upload. The live camera wasn't available in that pane, so the booth bugs come from reading the code.
+**Reviewer:** Claude, in a separate Claude Code session Parth asked to review the project. Read all ~3,500 lines, ran the production build, and clicked through home, studio, the save sheet and the mobile layout, feeding in photos through upload. The live camera wasn't available in that pane, so the booth bugs come from reading the code.
 
 **What the reviewer said works well:** pixel-level filters that match on iOS, real 300 DPI print files, a separate message for each camera error plus an upload fallback, everything kept on the device, and no sideways scroll at 375 px.
 

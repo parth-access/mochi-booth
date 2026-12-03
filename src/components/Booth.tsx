@@ -47,6 +47,8 @@ export default function Booth({ layout, count, retakeIndex, onDone, onExit }: Pr
   const [taken, setTaken] = useState<Shot[]>([])
   const [poses, setPoses] = useState<string[]>(() => pickPoses(count))
   const [finished, setFinished] = useState(false)
+  // Set when the camera had no frame for a shot even after retrying; shown under the shutter.
+  const [missed, setMissed] = useState<number | null>(null)
   // Each photo session gets an id. Stop, unmount, or a new session bumps it, so a sleeping
   // countdown from an older session sees it is no longer current and quits instead of resuming.
   const sessionRef = useRef(0)
@@ -71,6 +73,7 @@ export default function Booth({ layout, count, retakeIndex, onDone, onExit }: Pr
     const id = ++sessionRef.current
     const cancelled = () => sessionRef.current !== id
     setRunning(true)
+    setMissed(null)
     setTaken([])
     const got: Shot[] = []
     for (let i = 0; i < count; i++) {
@@ -85,16 +88,27 @@ export default function Booth({ layout, count, retakeIndex, onDone, onExit }: Pr
       }
       if (cancelled()) return
       setN(0)
-      const frame = capture()
+      // The video can briefly have no frame (e.g. right after iOS resumes it). Retry for up to
+      // ~1 s before giving up, and only flash once a photo was actually taken.
+      let frame = capture()
+      for (let k = 0; !frame && k < 10; k++) {
+        await sleep(100)
+        if (cancelled()) return
+        frame = capture()
+      }
+      if (!frame) {
+        setN(null)
+        setRunning(false)
+        setTaken([])
+        setMissed(i + 1)
+        return
+      }
       if (sound) shutter()
       buzz(30)
       setFlash(true)
       setTimeout(() => setFlash(false), 380)
-      if (frame) {
-        const shot = { id: `s${Date.now()}-${uid++}`, canvas: frame }
-        got.push(shot)
-        setTaken([...got])
-      }
+      got.push({ id: `s${Date.now()}-${uid++}`, canvas: frame })
+      setTaken([...got])
       await sleep(i === count - 1 ? 500 : 900)
       if (cancelled()) return
     }
@@ -292,8 +306,10 @@ export default function Booth({ layout, count, retakeIndex, onDone, onExit }: Pr
           )}
         </div>
       </div>
-      <p className="mt-3 text-center text-xs text-mocha">
-        {status === 'live' && !running ? (
+      <p role="status" className={`mt-3 text-center text-xs ${missed !== null && !running ? 'font-semibold text-cherry' : 'text-mocha'}`}>
+        {missed !== null && !running && status === 'live' ? (
+          `the camera didn't catch photo ${missed}, so nothing was saved. Tap ♡ to take them again.`
+        ) : status === 'live' && !running ? (
           <>
             tap ♡ to start{count > 1 ? ` — we'll take ${count} in a row` : ''} · groups: try the 10s timer
             {posesOn && (
