@@ -3,6 +3,7 @@ import { LAYOUTS, type Layout, type LayoutId, type Rect } from './layouts'
 import { makeCanvas, renderPhoto, type FilterId } from './filters'
 import { stickerCanvas } from './stickers'
 import { BRAND } from '../config'
+import { localDateStamp } from './export'
 
 export interface Shot {
   id: string
@@ -30,7 +31,9 @@ function cachedPhoto(shot: Shot, w: number, h: number, filter: FilterId, mirror:
   const key = `${shot.id}|${filter}|${Math.round(w)}x${Math.round(h)}|${mirror ? 1 : 0}`
   let c = photoCache.get(key)
   if (!c) {
-    if (photoCache.size > 48) photoCache.delete(photoCache.keys().next().value!)
+    // Kept small on purpose: older iPhones cap total canvas memory (~256-384 MB) and silently draw
+    // blank images past it. 16 covers 4 photos × preview + one export size without hoarding.
+    if (photoCache.size >= 16) photoCache.delete(photoCache.keys().next().value!)
     c = renderPhoto(shot.canvas, w, h, filter, seed, mirror)
     photoCache.set(key, c)
   }
@@ -184,8 +187,7 @@ export interface ExportResult {
 
 export function renderExport(kind: ExportKind, shots: Shot[], design: Design): ExportResult {
   const L = LAYOUTS[design.layout]
-  const stamp = new Date().toISOString().slice(0, 10)
-  const base = `${BRAND.handle}-${stamp}`
+  const base = `${BRAND.handle}-${localDateStamp()}`
   if (kind === 'png') {
     const scale = L.width <= 600 ? 2 : 1.5
     return { canvas: renderDesign(shots, design, scale), dpi: 300 * scale, filename: `${base}.png` }

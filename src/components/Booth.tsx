@@ -47,7 +47,9 @@ export default function Booth({ layout, count, retakeIndex, onDone, onExit }: Pr
   const [taken, setTaken] = useState<Shot[]>([])
   const [poses, setPoses] = useState<string[]>(() => pickPoses(count))
   const [finished, setFinished] = useState(false)
-  const cancelRef = useRef(false)
+  // Each photo session gets an id. Stop, unmount, or a new session bumps it, so a sleeping
+  // countdown from an older session sees it is no longer current and quits instead of resuming.
+  const sessionRef = useRef(0)
   const fileRef = useRef<HTMLInputElement>(null)
   const aspect = cellAspect(layout)
   const { start, stop, capture, status } = cam
@@ -55,7 +57,9 @@ export default function Booth({ layout, count, retakeIndex, onDone, onExit }: Pr
   useEffect(() => {
     start('user')
     return () => {
-      cancelRef.current = true
+      // Intentionally reads the live value: this is a counter, not a DOM node.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      sessionRef.current++
       stop()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -64,19 +68,22 @@ export default function Booth({ layout, count, retakeIndex, onDone, onExit }: Pr
   const run = useCallback(async () => {
     if (running || status !== 'live') return
     unlockAudio()
-    cancelRef.current = false
+    const id = ++sessionRef.current
+    const cancelled = () => sessionRef.current !== id
     setRunning(true)
     setTaken([])
     const got: Shot[] = []
     for (let i = 0; i < count; i++) {
+      // The chosen timer gives the group time to get into place for photo 1; after that the
+      // shots come quicker (max 3 s), like a real booth.
       const secs = i === 0 ? timer : Math.min(timer, 3)
       for (let t = secs; t > 0; t--) {
-        if (cancelRef.current) return
+        if (cancelled()) return
         setN(t)
         if (sound) beep()
         await sleep(1000)
       }
-      if (cancelRef.current) return
+      if (cancelled()) return
       setN(0)
       const frame = capture()
       if (sound) shutter()
@@ -89,6 +96,7 @@ export default function Booth({ layout, count, retakeIndex, onDone, onExit }: Pr
         setTaken([...got])
       }
       await sleep(i === count - 1 ? 500 : 900)
+      if (cancelled()) return
     }
     setN(null)
     setRunning(false)
@@ -96,12 +104,13 @@ export default function Booth({ layout, count, retakeIndex, onDone, onExit }: Pr
       setFinished(true)
       if (sound) sparkleSound()
       await sleep(900)
-      if (!cancelRef.current) onDone(got)
+      if (!cancelled()) onDone(got)
     }
   }, [running, status, count, timer, sound, capture, onDone])
 
   const cancel = () => {
-    cancelRef.current = true
+    sessionRef.current++
+    setFinished(false)
     setRunning(false)
     setN(null)
     setTaken([])

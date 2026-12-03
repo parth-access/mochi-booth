@@ -10,7 +10,13 @@ export function useCamera() {
   const [facing, setFacing] = useState<'user' | 'environment'>('user')
   const [hasMultiple, setHasMultiple] = useState(false)
 
+  // Every start()/stop() bumps this. A getUserMedia call that resolves after a newer start() or a
+  // stop() (e.g. the user left the booth while the permission prompt was open, or double-tapped
+  // "switch camera") is stale: its stream is shut down at once instead of leaving the camera light on.
+  const reqRef = useRef(0)
+
   const stop = useCallback(() => {
+    reqRef.current++
     streamRef.current?.getTracks().forEach((t) => t.stop())
     streamRef.current = null
     if (videoRef.current) videoRef.current.srcObject = null
@@ -22,6 +28,8 @@ export function useCamera() {
       if (!navigator.mediaDevices?.getUserMedia) return setStatus('unsupported')
       setStatus('starting')
       stop()
+      const req = reqRef.current
+      const stale = () => req !== reqRef.current
       try {
         let stream: MediaStream
         try {
@@ -31,8 +39,13 @@ export function useCamera() {
           })
         } catch (e) {
           // Some laptops reject the size hints; retry with the bare minimum.
+          if (stale()) return
           if ((e as DOMException).name === 'OverconstrainedError') stream = await navigator.mediaDevices.getUserMedia({ video: true })
           else throw e
+        }
+        if (stale()) {
+          stream.getTracks().forEach((t) => t.stop())
+          return
         }
         streamRef.current = stream
         const v = videoRef.current
@@ -42,6 +55,7 @@ export function useCamera() {
           v.playsInline = true
           await v.play().catch(() => {})
         }
+        if (stale()) return
         setFacing(mode)
         setStatus('live')
         navigator.mediaDevices
@@ -49,6 +63,7 @@ export function useCamera() {
           .then((d) => setHasMultiple(d.filter((x) => x.kind === 'videoinput').length > 1))
           .catch(() => {})
       } catch (e) {
+        if (stale()) return
         const name = (e as DOMException).name
         if (name === 'NotAllowedError' || name === 'SecurityError') setStatus('denied')
         else if (name === 'NotFoundError' || name === 'OverconstrainedError') setStatus('notfound')

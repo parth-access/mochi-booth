@@ -220,16 +220,20 @@ const SVG: SvgSticker[] = [
       <ellipse cx="30" cy="72" rx="5" ry="3" fill="#ffb3c9"/><ellipse cx="70" cy="72" rx="5" ry="3" fill="#ffb3c9"/>`,
   },
   {
-    id: 'kitty',
-    name: 'Kitty',
+    // Original drawing: a ginger tabby "mochi cat" with happy closed eyes and a smile.
+    id: 'mochi-cat',
+    name: 'Mochi cat',
     cat: 'cute',
-    svg: `<path d="M18 46 L20 10 L44 30 Z" fill="#fff" stroke="#3a2a2a" stroke-width="3" stroke-linejoin="round"/>
-      <path d="M82 46 L80 10 L56 30 Z" fill="#fff" stroke="#3a2a2a" stroke-width="3" stroke-linejoin="round"/>
-      <ellipse cx="50" cy="56" rx="40" ry="32" fill="#fff" stroke="#3a2a2a" stroke-width="3"/>
-      <ellipse cx="34" cy="56" rx="3.5" ry="5" fill="#3a2a2a"/><ellipse cx="66" cy="56" rx="3.5" ry="5" fill="#3a2a2a"/>
-      <ellipse cx="50" cy="64" rx="4" ry="3" fill="#ffd24d"/>
-      <path d="M8 58 L24 60 M8 68 L24 66 M92 58 L76 60 M92 68 L76 66" stroke="#3a2a2a" stroke-width="2.5" stroke-linecap="round"/>
-      <path d="M70 22 C64 14 74 8 78 16 C82 8 92 14 86 22 L78 30 Z" fill="#ff5c8a"/>`,
+    svg: `<path d="M20 44 Q18 18 26 12 Q36 22 42 30 Z" fill="#ffc48a" stroke="#c9733a" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M80 44 Q82 18 74 12 Q64 22 58 30 Z" fill="#ffc48a" stroke="#c9733a" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M26 20 Q30 26 34 30 M74 20 Q70 26 66 30" stroke="#ffb3c9" stroke-width="5" stroke-linecap="round"/>
+      <path d="M50 26 C78 26 92 42 92 60 C92 80 74 90 50 90 C26 90 8 80 8 60 C8 42 22 26 50 26 Z" fill="#ffd6a8" stroke="#c9733a" stroke-width="3"/>
+      <path d="M44 30 Q46 38 44 42 M50 29 L50 41 M56 30 Q54 38 56 42" stroke="#e8965a" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+      <path d="M28 58 Q34 52 40 58 M60 58 Q66 52 72 58" stroke="#5a3424" stroke-width="3" stroke-linecap="round" fill="none"/>
+      <path d="M46 64 L54 64 L50 69 Z" fill="#ff7fa3" stroke="#ff7fa3" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M42 71 Q46 76 50 70 Q54 76 58 71" stroke="#5a3424" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+      <ellipse cx="25" cy="68" rx="7" ry="4" fill="#ff9fbb" opacity=".75"/><ellipse cx="75" cy="68" rx="7" ry="4" fill="#ff9fbb" opacity=".75"/>
+      <path d="M4 62 L18 64 M6 72 L19 70 M96 62 L82 64 M94 72 L81 70" stroke="#c9733a" stroke-width="2" stroke-linecap="round"/>`,
   },
   {
     id: 'disco',

@@ -55,6 +55,12 @@ export async function canvasToPng(canvas: HTMLCanvasElement, dpi: number | null)
 
 // ---------- saving ----------
 
+/** YYYY-MM-DD in the user's own timezone (toISOString is UTC, so it was off by a day at night in India). */
+export function localDateStamp(d = new Date()) {
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+}
+
 export function canShareFiles(files: File[]) {
   try {
     return typeof navigator.share === 'function' && !!navigator.canShare?.({ files })
@@ -74,21 +80,34 @@ export function downloadBlob(blob: Blob, filename: string) {
   setTimeout(() => URL.revokeObjectURL(url), 30_000)
 }
 
-/** Opens the native share sheet when possible (best on phones: "Save Image" → Photos), else downloads. */
-export async function saveOrShare(blob: Blob, filename: string, preferShare: boolean): Promise<'shared' | 'downloaded' | 'cancelled'> {
-  const file = new File([blob], filename, { type: blob.type })
-  if (preferShare && canShareFiles([file])) {
-    try {
-      await navigator.share({ files: [file] })
-      return 'shared'
-    } catch (e) {
-      if ((e as DOMException).name === 'AbortError') return 'cancelled'
-      // fall through to download
-    }
+export type SaveResult = 'shared' | 'downloaded' | 'cancelled' | 'needs-tap'
+
+/**
+ * Opens the native share sheet when possible (best on phones: "Save Image" → Photos), else downloads.
+ * Safari only allows share() shortly after a tap. Big exports can take longer than that, so when it
+ * refuses with NotAllowedError we return 'needs-tap' and the UI shows a "tap to save" button, which
+ * calls shareFiles() again with a fresh tap.
+ */
+export async function shareFiles(files: File[]): Promise<SaveResult> {
+  try {
+    await navigator.share({ files })
+    return 'shared'
+  } catch (e) {
+    const name = (e as DOMException).name
+    if (name === 'AbortError') return 'cancelled'
+    if (name === 'NotAllowedError') return 'needs-tap'
+    files.forEach((f) => downloadBlob(f, f.name))
+    return 'downloaded'
   }
-  downloadBlob(blob, filename)
+}
+
+export async function saveOrShare(files: File[], preferShare: boolean): Promise<SaveResult> {
+  if (preferShare && canShareFiles(files)) return shareFiles(files)
+  files.forEach((f) => downloadBlob(f, f.name))
   return 'downloaded'
 }
+
+export const toFile = (blob: Blob, filename: string) => new File([blob], filename, { type: blob.type })
 
 // ---------- GIF ----------
 

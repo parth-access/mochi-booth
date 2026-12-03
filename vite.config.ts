@@ -1,9 +1,21 @@
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
-import { defineConfig } from 'vite'
+import basicSsl from '@vitejs/plugin-basic-ssl'
+import { defineConfig, type Plugin } from 'vite'
+
+// `npm run dev:phone` serves over https on your Wi-Fi so you can test the camera on a real phone
+// (phones only allow camera access on https or localhost).
+const phone = process.env.PHONE === '1'
+
+// Link previews (iMessage, WhatsApp, Instagram DMs) need og:image to be a full https URL.
+// SITE_URL wins if set; otherwise use what Vercel / Netlify provide at build time.
+function siteUrl(): Plugin {
+  const vercel = process.env.VERCEL_PROJECT_PRODUCTION_URL
+  const url = (process.env.SITE_URL || (vercel ? `https://${vercel}` : '') || process.env.URL || '').replace(/\/$/, '')
+  return { name: 'site-url', transformIndexHtml: (html) => html.replaceAll('%SITE_URL%', url) }
+}
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
-  // `npm run dev -- --host` exposes the dev server on your Wi-Fi so you can test on a phone.
-  server: { host: false },
+  plugins: [react(), tailwindcss(), siteUrl(), ...(phone ? [basicSsl()] : [])],
+  server: phone ? { host: true } : undefined,
 })

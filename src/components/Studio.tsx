@@ -204,7 +204,7 @@ export default function Studio({ shots, setShots, design, setDesign, onRetake, o
                         type="button"
                         className="chip"
                         aria-pressed={design.layout === id}
-                        onClick={() => update({ layout: id, stickers: design.layout === id ? design.stickers : design.stickers })}
+                        onClick={() => update({ layout: id })}
                       >
                         {LAYOUTS[id].name}
                       </button>

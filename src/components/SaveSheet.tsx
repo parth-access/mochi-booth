@@ -3,7 +3,19 @@ import { createPortal } from 'react-dom'
 import { LAYOUTS, cellAspect } from '../lib/layouts'
 import { THEME_MAP } from '../lib/themes'
 import { renderDesign, renderExport, type Design, type ExportKind, type Shot } from '../lib/render'
-import { canShareFiles, canvasToPng, downloadBlob, framesAsFiles, makeFramesZip, makeGif, saveOrShare } from '../lib/export'
+import {
+  canShareFiles,
+  canvasToPng,
+  downloadBlob,
+  framesAsFiles,
+  localDateStamp,
+  makeFramesZip,
+  makeGif,
+  saveOrShare,
+  shareFiles,
+  toFile,
+  type SaveResult,
+} from '../lib/export'
 import { sparkleSound } from '../lib/fx'
 import { BRAND } from '../config'
 
@@ -25,7 +37,9 @@ export default function SaveSheet({ shots, design, onClose }: Props) {
   const used = useMemo(() => shots.slice(0, L.shots), [shots, L.shots])
   const preview = useMemo(() => renderDesign(used, design, 0.6).toDataURL('image/jpeg', 0.9), [used, design])
   const touch = isTouch()
-  const [prefix] = useState(() => `${BRAND.handle}-${new Date().toISOString().slice(0, 10)}`)
+  const [prefix] = useState(() => `${BRAND.handle}-${localDateStamp()}`)
+  // Set when Safari refused the share sheet because the export took too long after the tap.
+  const [pending, setPending] = useState<{ files: File[]; msg: string } | null>(null)
 
   useEffect(() => {
     closeRef.current?.focus()
@@ -54,8 +68,22 @@ export default function SaveSheet({ shots, design, onClose }: Props) {
     setTimeout(() => setToast(null), 2600)
   }
 
+  const flash = (msg: string, ms = 2400) => {
+    setToast(msg)
+    setTimeout(() => setToast((t) => (t === msg ? null : t)), ms)
+  }
+
+  const handle = (res: SaveResult, files: File[], msg: string) => {
+    if (res === 'needs-tap') setPending({ files, msg })
+    else if (res !== 'cancelled') done(msg)
+  }
+
   const run = async (key: string, fn: () => Promise<void>) => {
-    if (busy) return
+    if (busy) {
+      flash('one sec — still making the last one ✨')
+      return
+    }
+    setPending(null)
     setBusy(key)
     try {
       await new Promise((r) => setTimeout(r, 30)) // let the spinner paint
@@ -72,9 +100,8 @@ export default function SaveSheet({ shots, design, onClose }: Props) {
   const saveKind = (kind: ExportKind, msg: string) =>
     run(kind, async () => {
       const r = renderExport(kind, used, design)
-      const blob = await canvasToPng(r.canvas, r.dpi)
-      const res = await saveOrShare(blob, r.filename, touch)
-      if (res !== 'cancelled') done(msg)
+      const files = [toFile(await canvasToPng(r.canvas, r.dpi), r.filename)]
+      handle(await saveOrShare(files, touch), files, msg)
     })
 
   const printKind = (kind: 'print4x6' | 'print2x6') =>
@@ -145,9 +172,8 @@ export default function SaveSheet({ shots, design, onClose }: Props) {
             busy={busy === 'gif'}
             onClick={() =>
               run('gif', async () => {
-                const blob = await makeGif(used, design.filter, design.mirror, cellAspect(L), gifBg)
-                const r = await saveOrShare(blob, `${prefix}.gif`, touch)
-                if (r !== 'cancelled') done('gif saved! 🎞️')
+                const files = [toFile(await makeGif(used, design.filter, design.mirror, cellAspect(L), gifBg), `${prefix}.gif`)]
+                handle(await saveOrShare(files, touch), files, 'gif saved! 🎞️')
               })
             }
           />
@@ -173,12 +199,7 @@ export default function SaveSheet({ shots, design, onClose }: Props) {
                 if (touch) {
                   const files = await framesAsFiles(used, design.filter, design.mirror, prefix)
                   if (canShareFiles(files)) {
-                    try {
-                      await navigator.share({ files })
-                      done('photos saved! 📸')
-                    } catch (e) {
-                      if ((e as DOMException).name !== 'AbortError') throw e
-                    }
+                    handle(await shareFiles(files), files, 'photos saved! 📸')
                     return
                   }
                 }
@@ -196,6 +217,25 @@ export default function SaveSheet({ shots, design, onClose }: Props) {
           🔒 your photos were made right here on your device and never uploaded anywhere. Close the tab and they’re gone.
         </p>
       </div>
+
+      {pending && (
+        <div className="fixed inset-x-0 bottom-0 z-[60] flex justify-center p-4 pb-[max(1rem,env(safe-area-inset-bottom))]" onClick={(e) => e.stopPropagation()}>
+          <button
+            type="button"
+            autoFocus
+            className="btn-primary w-full max-w-md animate-pop py-4 text-lg"
+            onClick={async () => {
+              const p = pending
+              setPending(null)
+              const res = await shareFiles(p.files)
+              if (res === 'needs-tap') setPending(p)
+              else if (res !== 'cancelled') done(p.msg)
+            }}
+          >
+            ✨ it’s ready — tap to save
+          </button>
+        </div>
+      )}
 
       {toast && (
         <div role="status" className="fixed top-5 left-1/2 z-[60] -translate-x-1/2 animate-pop rounded-full bg-cocoa px-5 py-3 font-semibold text-white shadow-lg">

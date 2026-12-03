@@ -126,7 +126,14 @@ export const THEMES: Theme[] = [
     font: 'serif',
     dateStyle: 'words',
     deco: (L) => [
-      { id: 'bow', x: 0.5, y: ((isStrip(L) ? 0.34 : 0.2) * L.width * 0.5) / L.height, size: isStrip(L) ? 0.34 : 0.2, rot: 0 },
+      // Pinned on photo 1's top-left corner like a ribbon, not over the middle where faces are.
+      {
+        id: 'bow',
+        x: (L.cells[0].x + L.cells[0].w * 0.06) / L.width,
+        y: (L.cells[0].y + L.cells[0].w * 0.02) / L.height,
+        size: isStrip(L) ? 0.3 : 0.15,
+        rot: -18,
+      },
       corner(L, 'heart-pink', 0.12, (L.footer.y + L.footer.h * 0.5) / L.height, 0.08, -14),
       corner(L, 'heart-pink', 0.88, (L.footer.y + L.footer.h * 0.5) / L.height, 0.07, 12),
     ],
