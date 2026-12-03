@@ -8,10 +8,10 @@ import { defineConfig, type Plugin } from 'vite'
 const phone = process.env.PHONE === '1'
 
 // Link previews (iMessage, WhatsApp, Instagram DMs) need og:image to be a full https URL.
-// SITE_URL wins if set; otherwise use what Vercel / Netlify provide at build time.
+// SITE_URL wins if set; otherwise use what Vercel / Netlify / Cloudflare Pages provide at build time.
 function siteUrl(): Plugin {
   const vercel = process.env.VERCEL_PROJECT_PRODUCTION_URL
-  const url = (process.env.SITE_URL || (vercel ? `https://${vercel}` : '') || process.env.URL || '').replace(/\/$/, '')
+  const url = (process.env.SITE_URL || (vercel ? `https://${vercel}` : '') || process.env.URL || process.env.CF_PAGES_URL || '').replace(/\/$/, '')
   return { name: 'site-url', transformIndexHtml: (html) => html.replaceAll('%SITE_URL%', url) }
 }
 

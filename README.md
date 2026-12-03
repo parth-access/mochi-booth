@@ -70,7 +70,32 @@ npm run qa         # end-to-end smoke test with a fake camera (needs `npm run pr
 
 It's a static site (`dist/`) with no environment variables or keys, so any static host works. **Supabase is not used**, because nothing needs a database or storage.
 
-### Option A: Vercel (recommended)
+### Cloudflare Pages (chosen for launch)
+
+1. Create a free GitHub account and a **new empty repository** (for example `photobooth`) at https://github.com/new, then push this folder:
+   ```bash
+   cd ~/Desktop/photobooth
+   git remote add origin https://github.com/<your-username>/photobooth.git
+   git branch -M main
+   git push -u origin main
+   ```
+2. Go to https://dash.cloudflare.com/sign-up and create a free account (no card needed for Pages).
+3. In the dashboard: **Workers & Pages → Create → Pages → Connect to Git**. Authorise GitHub and pick the `photobooth` repo.
+4. Build settings:
+   - Framework preset: **Vite** (or "None")
+   - Build command: `npm run build`
+   - Build output directory: `dist`
+   - Under **Environment variables**, add:
+     - `NODE_VERSION` = `20`
+     - `SITE_URL` = `https://mochibooth.pages.dev` (use whatever project name you chose in step 3; it's shown before you deploy)
+5. Click **Save and Deploy**. About a minute later the site is live at `https://<project-name>.pages.dev`. It's https, so the camera works on phones.
+6. *(Optional, later)* Custom domain: project → **Custom domains → Set up a custom domain**. Then change `SITE_URL` to that domain under **Settings → Environment variables** and redeploy.
+
+Every `git push` to `main` redeploys automatically; other branches get their own preview URLs.
+
+*(No-GitHub option: `npm run build`, then in **Workers & Pages → Create → Pages → Upload assets**, drag in the `dist/` folder. Set `SITE_URL` in your shell before building: `SITE_URL=https://<project>.pages.dev npm run build`.)*
+
+### Alternative: Vercel
 
 1. Create a free GitHub account if you don't have one. Then create a **new empty repository** (for example `photobooth`) at https://github.com/new.
 2. Push this folder:
@@ -88,7 +113,7 @@ It's a static site (`dist/`) with no environment variables or keys, so any stati
 
 Every `git push` to `main` redeploys automatically.
 
-### Option B: Netlify
+### Alternative: Netlify
 
 1. Do steps 1–2 above (GitHub).
 2. Go to https://app.netlify.com/signup and choose **Sign up with GitHub** (free tier).
@@ -99,7 +124,7 @@ Every `git push` to `main` redeploys automatically.
 *(No-GitHub option: run `npm run build`, then drag the `dist/` folder onto https://app.netlify.com/drop.)*
 ### Link preview image
 
-`public/og.png` is the picture that shows up when someone pastes the link into iMessage, WhatsApp or Instagram DMs. Those apps need a full `https://` address. Vercel and Netlify supply the site address automatically at build time. When you add a custom domain, set an environment variable `SITE_URL=https://yourdomain.com` in the host's project settings and redeploy, so previews use that domain.
+`public/og.png` is the picture that shows up when someone pastes the link into iMessage, WhatsApp or Instagram DMs. Those apps need a full `https://` address. On Cloudflare Pages, set `SITE_URL` as shown above (Cloudflare's own `CF_PAGES_URL` is used as a fallback, but it points to a per-deploy address). Vercel and Netlify supply the site address automatically at build time. When you add a custom domain, set an environment variable `SITE_URL=https://yourdomain.com` in the host's project settings and redeploy, so previews use that domain.
 
 ---
 
