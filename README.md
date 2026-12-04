@@ -124,7 +124,7 @@ Every `git push` to `main` redeploys automatically.
 *(No-GitHub option: run `npm run build`, then drag the `dist/` folder onto https://app.netlify.com/drop.)*
 ### Link preview image
 
-`public/og.png` is the picture that shows up when someone pastes the link into iMessage, WhatsApp or Instagram DMs. Those apps need a full `https://` address. On Cloudflare Pages, set `SITE_URL` as shown above (Cloudflare's own `CF_PAGES_URL` is used as a fallback, but it points to a per-deploy address). Vercel and Netlify supply the site address automatically at build time. When you add a custom domain, set an environment variable `SITE_URL=https://yourdomain.com` in the host's project settings and redeploy, so previews use that domain.
+`public/og.png` is the picture that shows up when someone pastes the link into iMessage, WhatsApp or Instagram DMs. Those apps need a full `https://` address. On Cloudflare Pages it defaults to `https://mochibooth.pages.dev` (set in `vite.config.ts`); set `SITE_URL` as shown above to override it. Vercel and Netlify supply the site address automatically at build time. When you add a custom domain, set an environment variable `SITE_URL=https://yourdomain.com` in the host's project settings and redeploy, so previews use that domain.
 
 ---
 
