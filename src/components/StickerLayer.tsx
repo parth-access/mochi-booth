@@ -1,6 +1,7 @@
 import { useRef } from 'react'
 import type { PlacedSticker } from '../lib/themes'
 import { stickerUrl } from '../lib/stickers'
+import { ArrowClockwiseIcon, XIcon } from '../icons'
 
 interface Props {
   stickers: PlacedSticker[]
@@ -161,7 +162,7 @@ export default function StickerLayer({ stickers, selected, onSelect, onChange, o
             <button
               type="button"
               aria-label={`Sticker ${s.id}. Arrow keys move, plus and minus resize, brackets rotate, Delete removes.`}
-              className={`block w-full touch-none rounded-lg ${on ? 'outline-2 outline-offset-2 outline-dashed outline-berry' : ''}`}
+              className={`block w-full touch-none rounded-lg ${on ? 'outline-2 outline-offset-2 outline-dashed outline-rice' : ''}`}
               onPointerDown={(e) => onStickerDown(e, s)}
               onFocus={() => onSelect(s.uid)}
               onKeyDown={(e) => onKey(e, s)}
@@ -173,18 +174,18 @@ export default function StickerLayer({ stickers, selected, onSelect, onChange, o
                 <button
                   type="button"
                   aria-label="Remove sticker"
-                  className="absolute -top-3 -left-3 grid h-7 w-7 touch-none place-items-center rounded-full bg-cocoa text-sm text-white shadow"
+                  className="absolute -top-4 -left-4 grid h-8 w-8 touch-none place-items-center rounded-full bg-azuki text-rice after:absolute after:-inset-1.5"
                   onPointerDown={(e) => e.stopPropagation()}
                   onClick={() => onRemove(s.uid)}
                 >
-                  ✕
+                  <XIcon size={16} weight="bold" />
                 </button>
                 <span
                   aria-hidden
-                  className="absolute -right-3 -bottom-3 grid h-7 w-7 cursor-nwse-resize touch-none place-items-center rounded-full bg-berry text-xs text-white shadow"
+                  className="absolute -right-4 -bottom-4 grid h-8 w-8 cursor-nwse-resize touch-none place-items-center rounded-full bg-rice text-azuki after:absolute after:-inset-1.5"
                   onPointerDown={(e) => onHandleDown(e, s)}
                 >
-                  ↻
+                  <ArrowClockwiseIcon size={18} weight="bold" />
                 </span>
               </>
             )}

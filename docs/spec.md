@@ -1,3 +1,5 @@
+> The look and feature list below describe the first version. The visual design is superseded by [`DESIGN.md`](../DESIGN.md), and the current feature list is in the [`README`](../README.md).
+
 # Spec & design direction
 
 Working name in the code: **mochi booth**. It's one constant in `src/config.ts` plus `index.html`, so renaming is a 2-minute job.

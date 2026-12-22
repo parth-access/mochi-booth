@@ -1,145 +1,209 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { DownloadSimpleIcon } from '../icons'
+import { TrashIcon } from '../icons'
 import { BRAND } from '../config'
 import { LAYOUTS, LAYOUT_ORDER, type LayoutId } from '../lib/layouts'
+import { THEMES } from '../lib/themes'
 import { demoShots } from '../lib/demo'
-import { renderDesign } from '../lib/render'
+import { clearPhotoCache, renderDesign, type Shot } from '../lib/render'
 import { freshDesign } from '../lib/design'
 import { unlockAudio } from '../lib/fx'
-import Logo from './Logo'
+import { crowdSvg } from '../lib/mochi'
+import { dropStrip, keptStrips, type Kept } from '../lib/shelf'
+import { downloadBlob, localDateStamp } from '../lib/export'
+import Room from './Room'
 
-function LayoutIcon({ id }: { id: LayoutId }) {
-  const box = 'rounded-[3px] bg-petal'
-  if (id === 'strip4' || id === 'strip3')
-    return (
-      <div className="flex h-14 w-5 flex-col gap-0.5 rounded-md bg-white p-0.5 ring-2 ring-petal">
-        {Array.from({ length: id === 'strip4' ? 4 : 3 }, (_, i) => (
-          <div key={i} className={`${box} flex-1`} />
-        ))}
-        <div className="h-1.5" />
-      </div>
-    )
-  if (id === 'grid4')
-    return (
-      <div className="grid h-14 w-10 grid-cols-2 grid-rows-[1fr_1fr_6px] gap-0.5 rounded-md bg-white p-0.5 ring-2 ring-petal">
-        {Array.from({ length: 4 }, (_, i) => (
-          <div key={i} className={box} />
-        ))}
-      </div>
-    )
+interface Props {
+  layout: LayoutId
+  onStart: (layout: LayoutId, theme?: string) => void
+}
+
+const PAPER_FRAME: Record<LayoutId, [string, string]> = {
+  strip4: ['house', 'all of us'],
+  strip3: ['noir', 'xoxo'],
+  grid4: ['matcha', 'cafe day'],
+  six: ['checker', 'the crew'],
+  duo: ['cherry', 'us two'],
+  wide: ['film', 'roll one'],
+  polaroid: ['clean', 'just this'],
+}
+
+export default function Home({ layout, onStart }: Props) {
+  const [samples, setSamples] = useState<Shot[] | null>(null)
+  const [papers, setPapers] = useState<Record<string, string>>({})
+  const [frames, setFrames] = useState<Record<string, string>>({})
+
+  useEffect(() => {
+    let alive = true
+    demoShots().then(async (shots) => {
+      if (!alive) return
+      setSamples(shots)
+      // Below the fold: draw one print at a time so the first screen stays smooth.
+      const wait = () => new Promise((r) => setTimeout(r, 40))
+      await new Promise((r) => setTimeout(r, 500))
+      for (const id of LAYOUT_ORDER) {
+        if (!alive) return
+        const [theme, caption] = PAPER_FRAME[id]
+        const url = renderDesign(shots, { ...freshDesign(id, theme), caption }, 0.32).toDataURL('image/jpeg', 0.9)
+        setPapers((p) => ({ ...p, [id]: url }))
+        await wait()
+      }
+      for (const t of THEMES) {
+        if (!alive) return
+        const url = renderDesign(shots.slice(1), { ...freshDesign('strip3', t.id), caption: t.id === 'custom' ? 'yours' : t.name.toLowerCase() }, 0.6).toDataURL('image/jpeg', 0.88)
+        setFrames((p) => ({ ...p, [t.id]: url }))
+        await wait()
+      }
+      clearPhotoCache()
+    })
+    return () => {
+      alive = false
+    }
+  }, [])
+
+  const go = (id: LayoutId, theme?: string) => {
+    unlockAudio()
+    onStart(id, theme)
+  }
+
   return (
-    <div className="flex h-14 w-12 flex-col rounded-md bg-white p-1 pb-3 ring-2 ring-petal">
-      <div className={`${box} flex-1`} />
-    </div>
+    <main>
+      <Room samples={samples} onStart={() => go(layout)} />
+      <Shelf />
+
+      <section className="px-5 pt-20 pb-24 sm:px-10 sm:pt-28 sm:pb-32">
+        <h2 className="text-4xl leading-tight sm:text-6xl">Pick your paper</h2>
+        <p className="mt-5 max-w-xl text-lg text-husk">Drawn to scale. Every one prints at its real size, and tapping one opens the booth with it loaded.</p>
+        <ul className="no-scrollbar -mx-5 mt-10 flex items-end gap-6 overflow-x-auto px-5 pb-4 [--in:42px] sm:-mx-10 sm:px-10 xl:justify-between xl:[--in:clamp(38px,3.05vw,58px)]">
+          {LAYOUT_ORDER.map((id) => {
+            const L = LAYOUTS[id]
+            return (
+              <li key={id} className="shrink-0">
+                <button type="button" onClick={() => go(id)} className="group block text-left">
+                  <span
+                    className="block origin-bottom bg-azuki-up shadow-[7px_6px_0_rgb(16_1_6/0.55)] transition duration-300 ease-flash group-hover:-translate-y-2 group-hover:-rotate-1"
+                    style={{ width: `calc(${L.inches.w} * var(--in))`, height: `calc(${L.inches.h} * var(--in))` }}
+                  >
+                    {papers[id] && <img src={papers[id]} alt="" className="h-full w-full" />}
+                  </span>
+                  <span className="mt-4 block text-base leading-tight font-extrabold">{L.name}</span>
+                  <span className="block text-sm whitespace-nowrap text-husk">{L.blurb}</span>
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      </section>
+
+      <section className="overflow-hidden bg-lit pt-16 pb-20 sm:pt-24 sm:pb-28">
+        <div className="px-5 sm:px-10">
+          <h2 className="text-4xl leading-tight sm:text-6xl">Then dress it up</h2>
+          <p className="mt-5 max-w-2xl text-lg font-bold">
+            {THEMES.length - 1} frames, plus one you build from two colours and a pattern. Swap them after you shoot, then add stickers and draw all over it.
+          </p>
+        </div>
+        <ul className="no-scrollbar mt-10 flex gap-5 overflow-x-auto px-5 pt-2 pb-6 sm:px-10">
+          {THEMES.map((t) => (
+            <li key={t.id} className="w-[136px] shrink-0 sm:w-[172px]">
+              <button type="button" onClick={() => go('strip3', t.id)} className="group block w-full text-left" aria-label={`Start with the ${t.name} frame`}>
+                <span className="block aspect-[1/3] w-full bg-lit-deep shadow-[9px_7px_0_rgb(94_10_29/0.6)] transition duration-300 ease-flash group-hover:-translate-y-2 group-hover:rotate-1">
+                  {frames[t.id] && <img src={frames[t.id]} alt="" className="h-full w-full" />}
+                </span>
+                <span className="mt-4 block leading-tight font-extrabold">{t.name}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="grid gap-x-20 gap-y-12 px-5 pt-20 pb-24 sm:px-10 sm:pt-32 sm:pb-36 lg:grid-cols-[1.25fr_1fr]">
+        <div>
+          <h2 className="text-4xl leading-tight sm:text-6xl">Nobody else sees them</h2>
+          <p className="mt-5 max-w-[34rem] text-lg leading-relaxed text-husk">
+            There is no server to send your photos to. Once this page has loaded, the camera, the frames and the print files all run on your own device. Close the tab and the photos are gone, unless you keep a strip on your shelf.
+          </p>
+        </div>
+        <dl className="space-y-7 self-end text-lg leading-relaxed text-husk">
+          <div>
+            <dt className="text-xl font-extrabold text-rice">Strips that move</dt>
+            <dd>The booth saves the second before each flash, so you can export a strip where every photo plays.</dd>
+          </div>
+          <div>
+            <dt className="text-xl font-extrabold text-rice">Extra shots</dt>
+            <dd>Take up to four more than you need and pick the ones where nobody blinked.</dd>
+          </div>
+          <div>
+            <dt className="text-xl font-extrabold text-rice">Real print files</dt>
+            <dd>300 DPI, two strips to a 4×6 sheet with a cut line, ready for any photo lab. No watermark.</dd>
+          </div>
+        </dl>
+      </section>
+
+      <footer className="relative isolate overflow-hidden bg-lit">
+        <div aria-hidden className="absolute inset-0 -z-10 bg-[radial-gradient(70%_90%_at_50%_60%,#e8485f,#cf2f49_55%,#8c1630)]" />
+        <div className="px-5 pt-20 text-center sm:pt-28">
+          <h2 className="text-5xl leading-none sm:text-8xl">Your turn</h2>
+          <button type="button" className="btn-mochi mt-8 px-10 text-xl" onClick={() => go(layout)}>
+            Open the booth
+          </button>
+        </div>
+        <svg aria-hidden viewBox="0 250 1600 650" preserveAspectRatio="xMidYMax slice" className="mt-14 block h-[300px] w-full overflow-visible sm:mt-20 sm:h-[440px]" dangerouslySetInnerHTML={{ __html: crowdSvg(2) }} />
+        <p className="absolute inset-x-0 bottom-0 bg-azuki px-5 py-3 text-center text-sm text-husk">{BRAND.name} runs in your browser. No account, no uploads, no cookies.</p>
+      </footer>
+    </main>
   )
 }
 
-export default function Home({ initialLayout, onStart }: { initialLayout: LayoutId; onStart: (l: LayoutId) => void }) {
-  const [layout, setLayout] = useState<LayoutId>(initialLayout)
-
-  const previews = useMemo(() => {
-    const shots = demoShots()
-    const a = renderDesign(shots, { ...freshDesign('strip4', 'coquette'), caption: 'besties ♡' }, 0.5).toDataURL()
-    const b = renderDesign(shots, { ...freshDesign('strip4', 'film'), caption: 'core memory', filter: 'disposable' }, 0.5).toDataURL()
-    const c = renderDesign(shots, { ...freshDesign('strip3', 'y2k'), caption: 'xoxo' }, 0.5).toDataURL()
-    return [a, b, c]
+/** Strips kept on this device. Hidden until there is one. */
+function Shelf() {
+  const [kept, setKept] = useState<{ k: Kept; url: string }[]>([])
+  const urls = useRef<string[]>([])
+  useEffect(() => {
+    let alive = true
+    keptStrips().then((list) => {
+      if (!alive) return
+      const next = list.map((k) => ({ k, url: URL.createObjectURL(k.blob) }))
+      urls.current = next.map((n) => n.url)
+      setKept(next)
+    })
+    return () => {
+      alive = false
+      urls.current.forEach((u) => URL.revokeObjectURL(u))
+    }
   }, [])
-
+  if (!kept.length) return null
   return (
-    <div className="mx-auto flex min-h-dvh max-w-5xl flex-col px-5 pb-10">
-      <header className="flex items-center justify-between py-4">
-        <Logo />
-        <span className="rounded-full bg-white/80 px-3 py-1 text-xs font-medium text-mocha ring-2 ring-blush">free · no sign-up</span>
-      </header>
-
-      <main className="grid flex-1 items-center gap-4 md:grid-cols-[1.1fr_1fr] md:gap-12">
-        <section className="order-2 md:order-1">
-          <p className="font-hand text-2xl text-berry">say cheese, bestie ♡</p>
-          <h1 className="mt-1 font-serif text-[2.6rem] leading-[0.95] tracking-tight text-cocoa italic sm:text-7xl">
-            the cutest photobooth
-            <br />
-            <span className="text-berry">on the internet</span>
-          </h1>
-          <p className="mt-3 max-w-md text-base text-mocha sm:text-lg">
-            Snap a photo strip with your besties, decorate it with frames, stickers and filters, then save it in full HD.
-          </p>
-
-          <fieldset className="mt-6">
-            <legend className="mb-2 text-sm font-semibold tracking-wide text-mocha uppercase">pick a layout</legend>
-            <div className="grid grid-cols-4 gap-2 sm:gap-3">
-              {LAYOUT_ORDER.map((id) => {
-                const L = LAYOUTS[id]
-                const on = layout === id
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => setLayout(id)}
-                    className={`flex flex-col items-center gap-2 rounded-2xl p-2.5 text-center transition sm:p-3 ${
-                      on ? 'bg-white ring-3 ring-berry shadow-soft' : 'bg-white/60 ring-2 ring-blush hover:bg-white'
-                    }`}
-                  >
-                    <LayoutIcon id={id} />
-                    <span className="text-[13px] leading-tight font-semibold">{L.name}</span>
-                    <span className="hidden text-[11px] leading-tight text-mocha sm:block">{L.blurb}</span>
-                  </button>
-                )
-              })}
-            </div>
-          </fieldset>
-
-          <button
-            type="button"
-            className="btn-primary mt-6 w-full py-4 text-lg sm:w-auto sm:px-10"
-            onClick={() => {
-              unlockAudio()
-              onStart(layout)
-            }}
-          >
-            📸 start the booth
-          </button>
-
-          <ul className="mt-5 flex flex-wrap gap-2 text-sm text-mocha">
-            <li className="rounded-full bg-white/80 px-3 py-1 ring-2 ring-blush">🔒 photos never leave your device</li>
-            <li className="rounded-full bg-white/80 px-3 py-1 ring-2 ring-blush">🚫 no watermark</li>
-            <li className="rounded-full bg-white/80 px-3 py-1 ring-2 ring-blush">🖨️ print-ready 2×6 & 4×6</li>
-          </ul>
-        </section>
-
-        <section aria-hidden className="relative order-1 flex h-[230px] items-center justify-center sm:h-[380px] md:order-2 md:h-[520px]">
-          <img
-            src={previews[1]}
-            alt=""
-            className="absolute h-[88%] -translate-x-[70%] animate-float drop-shadow-xl"
-            style={{ ['--r' as string]: '-9deg', animationDelay: '-2s' }}
-          />
-          <img
-            src={previews[2]}
-            alt=""
-            className="absolute h-[84%] translate-x-[70%] animate-float drop-shadow-xl"
-            style={{ ['--r' as string]: '8deg', animationDelay: '-4s' }}
-          />
-          <img src={previews[0]} alt="" className="relative h-full animate-float drop-shadow-2xl" style={{ ['--r' as string]: '-2deg' }} />
-        </section>
-      </main>
-
-      <section className="mt-12 grid gap-3 sm:grid-cols-3">
-        {[
-          ['1', 'strike a pose', 'Countdown, flash, and pose ideas so your group never freezes.'],
-          ['2', 'make it cute', 'Coquette, Y2K, film, scrapbook frames, 30+ stickers, 8 filters.'],
-          ['3', 'save & post', 'HD strip, Story size, GIF, or a print-ready 4×6 sheet.'],
-        ].map(([n, t, d]) => (
-          <div key={n} className="card p-5">
-            <div className="grid h-9 w-9 place-items-center rounded-full bg-butter font-semibold">{n}</div>
-            <h2 className="mt-3 font-serif text-2xl italic">{t}</h2>
-            <p className="mt-1 text-mocha">{d}</p>
-          </div>
-        ))}
-      </section>
-
-      <footer className="mt-10 text-center text-sm text-mocha">
-        made with ♡ · {BRAND.name} runs entirely in your browser. Nothing is uploaded, ever.
-      </footer>
-    </div>
+    <section className="px-5 pt-20 sm:px-10 sm:pt-28">
+      <h2 className="text-4xl leading-tight sm:text-6xl">Your shelf</h2>
+      <p className="mt-5 text-lg text-husk">Kept in this browser, on this device only.</p>
+      <ul className="no-scrollbar -mx-5 mt-8 flex items-end gap-6 overflow-x-auto px-5 pb-4 sm:-mx-10 sm:px-10">
+        {kept.map(({ k, url }) => {
+          const day = new Date(k.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+          return (
+            <li key={k.id} className="shrink-0">
+              <img src={url} alt={`Strip from ${day}`} className="h-64 w-auto shadow-[7px_6px_0_rgb(16_1_6/0.55)]" />
+              <div className="mt-3 flex items-center gap-1">
+                <span className="mr-2 text-sm whitespace-nowrap text-husk">{day}</span>
+                <button type="button" className="btn-soft h-11 w-11 p-0" aria-label={`Download the strip from ${day}`} onClick={() => downloadBlob(k.blob, `${BRAND.handle}-${localDateStamp(new Date(k.at))}.png`)}>
+                  <DownloadSimpleIcon size={20} weight="bold" />
+                </button>
+                <button
+                  type="button"
+                  className="btn-soft h-11 w-11 p-0"
+                  aria-label={`Delete the strip from ${day}`}
+                  onClick={async () => {
+                    if (!confirm('Delete this strip from your shelf? This cannot be undone.')) return
+                    await dropStrip(k.id)
+                    setKept((l) => l.filter((x) => x.k.id !== k.id))
+                  }}
+                >
+                  <TrashIcon size={20} weight="bold" />
+                </button>
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
   )
 }

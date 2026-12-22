@@ -1,12 +1,12 @@
-# 🎀 mochi booth
+# mochi booth
 
-**The cutest photobooth on the internet.** Snap a photo strip with your besties, decorate it with coquette / Y2K / film / scrapbook frames, stickers and filters, then save it in HD, as a Story, as a GIF, or as a print-ready 2×6 / 4×6.
+**Everyone squish in.** A free photobooth that runs in your browser. Pose, flash, decorate, then post it or print it at real size.
 
-- ✅ free, no sign-up, no watermark
-- 🔒 100% on-device: no server, no uploads, no analytics, no cookies
-- 📱 mobile-first, built for iPhone Safari and Android Chrome (works on laptops too)
+- Free, no sign-up, no watermark
+- 100% on-device: no server, no uploads, no analytics, no cookies
+- Built for phones first (iPhone Safari, Android Chrome), and works on laptops
 
-> "mochi booth" is a working name. To rename, change `src/config.ts` and the `<title>`/meta tags in `index.html`.
+> To rename it, change `src/config.ts` and the `<title>`/meta tags in `index.html`.
 
 | Home | Camera | Decorate | Save |
 |---|---|---|---|
@@ -20,13 +20,15 @@ Laptop:
 
 ## Features
 
-- **Booth:** 3/5/10 s countdown, flash, shutter sound (mutable), auto-shoots 1–4 photos, pose prompts for groups, front/back camera, and upload-from-gallery as a fallback.
-- **Layouts:** classic strip ×4 (2×6"), mini strip ×3, grid ×4 (4×6"), polaroid.
-- **Decorate:** 10 frame themes, 8 filters, 32 die-cut stickers (drag / pinch / rotate), captions in 5 fonts, editable date, retaking or reordering any single photo, and drag-to-reframe so nobody gets cropped out.
-- **Save:** HD PNG, IG/TikTok Story (1080×1920), 4×6 print sheet with two strips and a cut line, exact 2×6 at 300 DPI, GIF, and the original full-res photos. On phones it opens the native share sheet, so "Save Image" puts the photo straight into Photos.
-- **Privacy:** photos live in memory only. Close the tab and they're gone.
+- **Booth:** 3/5/10 s countdown, and the whole screen turns white as the flash. Live looks before you shoot, a steady screen light for dark rooms, pose ideas, front/back camera, and upload as a fallback.
+- **Extra shots:** take 2 or 4 more than the paper holds, then pick your favourites in printing order. The rest stay as spares.
+- **7 papers:** classic strip (4), mini strip (3), sideways strip (3), grid (4), six pack (6), duo (2) and polaroid (1).
+- **Decorate:** 14 frames plus one you build from two colours and a pattern, 12 looks, 42 stickers plus your own words and pictures, four drawing pens, captions in 6 letterings, undo/redo, and "Surprise me".
+- **Photos:** retake, reorder, swap or reframe any single photo.
+- **Save:** HD PNG, story (1080×1920), moving story (video), moving strip (GIF), flipbook GIF, 4×6 sheet with two strips and a cut line, exact 2×6 at 300 DPI, single photos, and direct print. Phones get the native share sheet.
+- **Shelf:** optionally keep finished strips in this browser (IndexedDB). Off unless you tap it, and never sent anywhere.
 
-More detail: [`docs/spec.md`](docs/spec.md) · research: [`docs/research.md`](docs/research.md) · review log: [`docs/review-log.md`](docs/review-log.md) · before launch: [`docs/device-checklist.md`](docs/device-checklist.md) (10 min on a real iPhone + Android)
+Design system: [`DESIGN.md`](DESIGN.md) · product facts: [`PRODUCT.md`](PRODUCT.md) · original spec: [`docs/spec.md`](docs/spec.md) · research: [`docs/research.md`](docs/research.md) · review log: [`docs/review-log.md`](docs/review-log.md) · before launch: [`docs/device-checklist.md`](docs/device-checklist.md) (10 min on a real iPhone + Android)
 
 ---
 
@@ -61,7 +63,7 @@ npm run build      # type-check + production build into dist/
 npm run preview    # serve the production build at http://localhost:4173
 npm run lint       # oxlint
 npm run qa         # end-to-end smoke test with a fake camera (needs `npm run preview` running
-                   # and `npx playwright install chromium` once); writes screenshots to docs/screenshots
+                   # and `npx playwright install chromium` once); writes screenshots to qa-out/
 ```
 
 ---
@@ -133,23 +135,32 @@ Every `git push` to `main` redeploys automatically.
 ```
 src/
   config.ts              brand name (change here)
-  App.tsx                screen flow: home → booth → studio
+  App.tsx                screen flow: home, booth, pick, studio
+  icons.ts               the icons in use (Phosphor)
   components/
-    Home.tsx             landing + layout picker
-    Booth.tsx            camera, countdown, flash, pose prompts, permission states
-    Studio.tsx           decorate panel (frames, filters, stickers, text, photos)
+    Room.tsx             first screen: the dark room and the flash
+    Home.tsx             papers, frames, shelf, footer
+    Booth.tsx            camera, countdown, flash, settings, permission states
+    Pick.tsx             choose the best when you took extra shots
+    Studio.tsx           decorating tabs
     StickerLayer.tsx     drag / pinch / rotate stickers
-    SaveSheet.tsx        all exports + share / print
+    DrawLayer.tsx        pens
+    Reframe.tsx          choose what a photo's crop keeps
+    SaveSheet.tsx        exports, share, print, shelf
   lib/
-    layouts.ts           strip / grid / polaroid geometry at 300 DPI
-    themes.ts            frame themes (all procedural canvas drawing)
-    stickers.ts          vector + word stickers, die-cut rendering
-    filters.ts           pixel filters (iOS-safe, no ctx.filter)
-    render.ts            composes the final image + export variants
-    export.ts            PNG DPI metadata, share/download, GIF, ZIP
-    camera.ts            getUserMedia hook with friendly error states
-    fx.ts                synthesized sounds, haptics, pose prompts
-scripts/qa.mjs           Playwright end-to-end smoke test
+    mochi.ts             the characters, drawn as SVG
+    layouts.ts           paper geometry at 300 DPI
+    themes.ts            frames (procedural canvas drawing)
+    stickers.ts          stickers, die-cut rendering, custom stickers
+    doodle.ts            pen strokes
+    filters.ts           looks, pixel by pixel (iOS-safe, no ctx.filter)
+    render.ts            composes the final image, story and moving frames
+    export.ts            PNG DPI metadata, share/download, GIF, video, ZIP
+    shelf.ts             strips kept on this device
+    camera.ts            getUserMedia hook with clear error states
+    fx.ts                synthesized sounds, haptics, pose ideas
+scripts/qa.mjs           end-to-end check with a fake camera
+scripts/brand.mjs        regenerates favicon, app icons and og.png
 docs/                    research, spec, review log, screenshots
 ```
 
@@ -160,4 +171,4 @@ docs/                    research, spec, review log, screenshots
 
 ## Licences
 
-Code by Parth. Fonts via @fontsource are under the SIL Open Font License (Fredoka, Instrument Serif, Caveat, Pacifico, VT323). `gifenc` and `fflate` are MIT. All stickers and frames are original vector drawings made for this project.
+Code by Parth. Fonts via @fontsource are under the SIL Open Font License (Mochiy Pop One, M PLUS Rounded 1c, Fredoka, Instrument Serif, Caveat, Pacifico, VT323). `gifenc`, `fflate` and Phosphor Icons are MIT. All characters, stickers and frames are original vector drawings made for this project.

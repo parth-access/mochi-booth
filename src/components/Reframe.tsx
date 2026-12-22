@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CENTER, cropBox, renderPhoto, type Focus } from '../lib/filters'
 import type { Shot } from '../lib/render'
+import { ArrowsOutCardinalIcon } from '../icons'
 
 interface Props {
   shot: Shot
@@ -60,18 +61,18 @@ export default function Reframe({ shot, index, aspect, mirror, onSave, onClose }
   const onPointerUp = () => (drag.current = null)
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-cocoa/40 backdrop-blur-sm sm:items-center" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-azuki/80 sm:items-center" onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="reframe-title"
-        className="w-full max-w-lg animate-rise rounded-t-[32px] bg-cream p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:rounded-[32px]"
+        className="rise w-full max-w-xl rounded-t-[2rem] bg-azuki-up p-5 sm:p-7 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:rounded-[2rem]"
         onClick={(e) => e.stopPropagation()}
       >
-        <h2 id="reframe-title" className="font-serif text-3xl italic">
-          reframe photo {index + 1}
+        <h2 id="reframe-title" className="text-2xl">
+          Reframe photo {index + 1}
         </h2>
-        <p className="mt-1 text-sm text-mocha">drag the window so everyone’s in frame ♡</p>
+        <p className="mt-1 text-husk">Drag the window until everyone fits.</p>
 
         <div className="mt-4 flex justify-center">
           <div ref={boxRef} className="relative touch-none overflow-hidden rounded-2xl select-none" style={{ aspectRatio: `${src.width} / ${src.height}`, width: `min(100%, calc(52dvh * ${src.width / src.height}))` }}>
@@ -94,36 +95,37 @@ export default function Reframe({ shot, index, aspect, mirror, onSave, onClose }
               onPointerMove={onPointerMove}
               onPointerUp={onPointerUp}
               onPointerCancel={onPointerUp}
-              className="absolute cursor-grab rounded-xl outline-none ring-4 ring-white focus-visible:ring-berry active:cursor-grabbing"
+              className="absolute cursor-grab rounded-xl ring-4 ring-rice active:cursor-grabbing"
               style={{
                 left: `${left * 100}%`,
                 top: `${top * 100}%`,
                 width: `${rw * 100}%`,
                 height: `${rh * 100}%`,
-                boxShadow: '0 0 0 9999px rgb(58 38 48 / .55)',
+                boxShadow: '0 0 0 9999px rgb(43 10 19 / .72)',
               }}
             >
-              <span className="pointer-events-none absolute inset-0 grid place-items-center text-3xl text-white/80 drop-shadow">✥</span>
+              <span className="pointer-events-none absolute inset-0 grid place-items-center text-rice"><ArrowsOutCardinalIcon size={40} weight="bold" /></span>
             </div>
           </div>
         </div>
 
         <div className="mt-5 flex gap-2">
           <button type="button" className="btn-soft flex-1" onClick={() => setFocus(CENTER)}>
-            center
+            Centre
           </button>
           <button type="button" className="btn-soft flex-1" onClick={onClose}>
-            cancel
+            Cancel
           </button>
           <button
             type="button"
-            className="btn-primary flex-1"
+            className="opt flex-1"
+            aria-pressed="true"
             onClick={() => {
               onSave(focus)
               onClose()
             }}
           >
-            done
+            Done
           </button>
         </div>
       </div>

@@ -1,6 +1,6 @@
 // All geometry is in "print pixels" at 300 DPI. Rendering multiplies by a scale factor.
 
-export type LayoutId = 'strip4' | 'strip3' | 'grid4' | 'polaroid'
+export type LayoutId = 'strip4' | 'strip3' | 'wide' | 'grid4' | 'six' | 'duo' | 'polaroid'
 
 export interface Rect {
   x: number
@@ -45,27 +45,47 @@ function strip(id: LayoutId, name: string, blurb: string, n: number): Layout {
   }
 }
 
-function grid(): Layout {
+function sheet(id: LayoutId, name: string, blurb: string, cols: number, rows: number, footerH: number): Layout {
   const W = 1200
   const H = 1800
   const m = 64
   const gap = 28
-  const footerH = 300
-  const cellW = (W - m * 2 - gap) / 2
-  const cellH = (H - m - footerH - gap) / 2
+  const cellW = (W - m * 2 - gap * (cols - 1)) / cols
+  const cellH = (H - m - footerH - gap * (rows - 1)) / rows
   const cells: Rect[] = []
-  for (let r = 0; r < 2; r++)
-    for (let c = 0; c < 2; c++) cells.push({ x: m + c * (cellW + gap), y: m + r * (cellH + gap), w: cellW, h: cellH })
+  for (let r = 0; r < rows; r++)
+    for (let c = 0; c < cols; c++) cells.push({ x: m + c * (cellW + gap), y: m + r * (cellH + gap), w: cellW, h: cellH })
   return {
-    id: 'grid4',
-    name: 'Grid',
-    blurb: '4 photos · 4×6 print',
-    shots: 4,
+    id,
+    name,
+    blurb,
+    shots: cols * rows,
     width: W,
     height: H,
     cells,
     footer: { x: m, y: H - footerH, w: W - m * 2, h: footerH },
     inches: { w: 4, h: 6 },
+  }
+}
+
+/** A strip laid on its side: three photos across, caption at the end. */
+function wide(): Layout {
+  const W = 1800
+  const H = 600
+  const m = 40
+  const gap = 22
+  const footerW = 300
+  const cellW = (W - m - footerW - gap * 2) / 3
+  return {
+    id: 'wide',
+    name: 'Sideways strip',
+    blurb: '3 photos · 6×2 in',
+    shots: 3,
+    width: W,
+    height: H,
+    cells: Array.from({ length: 3 }, (_, i) => ({ x: m + i * (cellW + gap), y: m, w: cellW, h: H - m * 2 })),
+    footer: { x: W - footerW + 8, y: m, w: footerW - 28, h: H - m * 2 },
+    inches: { w: 6, h: 2 },
   }
 }
 
@@ -77,7 +97,7 @@ function polaroid(): Layout {
   return {
     id: 'polaroid',
     name: 'Polaroid',
-    blurb: '1 photo · instant-film look',
+    blurb: '1 photo · instant film',
     shots: 1,
     width: W,
     height: H,
@@ -88,13 +108,19 @@ function polaroid(): Layout {
 }
 
 export const LAYOUTS: Record<LayoutId, Layout> = {
-  strip4: strip('strip4', 'Classic strip', '4 photos · 2×6 strip', 4),
-  strip3: strip('strip3', 'Mini strip', '3 photos · 2×6 strip', 3),
-  grid4: grid(),
+  strip4: strip('strip4', 'Classic strip', '4 photos · 2×6 in', 4),
+  strip3: strip('strip3', 'Mini strip', '3 photos · 2×6 in', 3),
+  wide: wide(),
+  grid4: sheet('grid4', 'Grid', '4 photos · 4×6 in', 2, 2, 300),
+  six: sheet('six', 'Six pack', '6 photos · 4×6 in', 2, 3, 230),
+  duo: sheet('duo', 'Duo', '2 photos · 4×6 in', 1, 2, 260),
   polaroid: polaroid(),
 }
 
-export const LAYOUT_ORDER: LayoutId[] = ['strip4', 'strip3', 'grid4', 'polaroid']
+export const LAYOUT_ORDER: LayoutId[] = ['strip4', 'strip3', 'grid4', 'six', 'duo', 'wide', 'polaroid']
+
+/** Strips are the formats that print two-up on one 4×6 sheet. */
+export const isStripLayout = (L: Layout) => Math.min(L.width, L.height) <= 600
 
 export function cellAspect(layout: Layout) {
   const c = layout.cells[0]

@@ -86,16 +86,30 @@ export function useCamera() {
     return () => document.removeEventListener('visibilitychange', onVis)
   }, [])
 
-  /** Grab the current frame at full camera resolution (un-mirrored). */
+  /** Grab the current frame, un-mirrored. */
   const capture = useCallback((): HTMLCanvasElement | null => {
     const v = videoRef.current
     if (!v || !v.videoWidth) return null
-    const c = makeCanvas(v.videoWidth, v.videoHeight)
-    c.getContext('2d')!.drawImage(v, 0, 0)
+    // 1800 px is more than any layout prints, and it keeps eight photos inside an iPhone's canvas budget.
+    const s = Math.min(1, 1800 / Math.max(v.videoWidth, v.videoHeight))
+    const c = makeCanvas(v.videoWidth * s, v.videoHeight * s)
+    const ctx = c.getContext('2d')!
+    ctx.imageSmoothingQuality = 'high'
+    ctx.drawImage(v, 0, 0, c.width, c.height)
     return c
   }, [])
 
-  return { videoRef, status, facing, hasMultiple, start, stop, capture }
+  /** A small copy of the current frame, for moving strips. */
+  const peek = useCallback((): HTMLCanvasElement | null => {
+    const v = videoRef.current
+    if (!v || !v.videoWidth) return null
+    const s = 360 / Math.max(v.videoWidth, v.videoHeight)
+    const c = makeCanvas(v.videoWidth * s, v.videoHeight * s)
+    c.getContext('2d')!.drawImage(v, 0, 0, c.width, c.height)
+    return c
+  }, [])
+
+  return { videoRef, status, facing, hasMultiple, start, stop, capture, peek }
 }
 
 export async function fileToCanvas(file: File): Promise<HTMLCanvasElement> {

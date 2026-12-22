@@ -3,8 +3,9 @@
 // editor preview and in the final export, so what you see is exactly what you download.
 
 import { makeCanvas } from './filters'
+import { SOLO, soloSticker } from './mochi'
 
-export type StickerCategory = 'cute' | 'y2k' | 'words'
+export type StickerCategory = 'mochi' | 'cute' | 'y2k' | 'words' | 'mine'
 
 interface SvgSticker {
   id: string
@@ -38,6 +39,7 @@ const HEART = 'M50 88 C22 68 6 50 10 31 C14 13 38 9 50 27 C62 9 86 13 90 31 C94 
 const SPARKLE = 'M50 4 C54 38 62 46 96 50 C62 54 54 62 50 96 C46 62 38 54 4 50 C38 46 46 38 50 4 Z'
 
 const SVG: SvgSticker[] = [
+  ...SOLO.map((s) => ({ id: s.id, name: s.name, cat: 'mochi' as const, svg: soloSticker(s.m) })),
   {
     id: 'bow',
     name: 'Bow',
@@ -379,6 +381,31 @@ export async function prepareStickers(): Promise<void> {
     const c = cache.get(s.id)
     if (c) s.aspect = c.canvas.width / c.canvas.height
   }
+}
+
+let mine = 0
+function register(name: string, body: HTMLCanvasElement): StickerDef {
+  const c = dieCut(body, body.width, body.height)
+  const def: StickerDef = { id: `mine-${mine++}`, name, cat: 'mine', aspect: c.width / c.height }
+  cache.set(def.id, { canvas: c, url: c.toDataURL('image/png') })
+  return def
+}
+
+/** A word sticker the visitor typed. */
+export function makeWordSticker(text: string, font: string, bg: string, fg: string) {
+  return register(text, drawWord({ id: '', name: text, cat: 'words', text, font, bg, fg, rotate: -3 }))
+}
+
+/** Turns any picture into a die-cut sticker. Transparent PNGs keep their outline. */
+export function makeImageSticker(src: HTMLCanvasElement) {
+  const s = Math.min(1, 420 / Math.max(src.width, src.height))
+  const c = makeCanvas(src.width * s, src.height * s)
+  const ctx = c.getContext('2d')!
+  ctx.beginPath()
+  ctx.roundRect(0, 0, c.width, c.height, 18)
+  ctx.clip()
+  ctx.drawImage(src, 0, 0, c.width, c.height)
+  return register('Your picture', c)
 }
 
 export function stickerCanvas(id: string) {

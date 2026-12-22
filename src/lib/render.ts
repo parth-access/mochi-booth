@@ -1,5 +1,6 @@
-import { FONTS, THEME_MAP, formatDate, inkFor, type PlacedSticker, type FontKey } from './themes'
-import { LAYOUTS, type Layout, type LayoutId, type Rect } from './layouts'
+import { FONTS, THEME_MAP, formatDate, inkFor, type PlacedSticker, type FontKey, type PatternId } from './themes'
+import { drawStroke, type Stroke } from './doodle'
+import { LAYOUTS, isStripLayout, type Layout, type LayoutId, type Rect } from './layouts'
 import { CENTER, makeCanvas, renderPhoto, type FilterId, type Focus } from './filters'
 import { stickerCanvas } from './stickers'
 import { BRAND } from '../config'
@@ -10,12 +11,16 @@ export interface Shot {
   canvas: HTMLCanvasElement
   /** Which part of the photo to keep when a layout crops it (set via "reframe"). Default: centre. */
   focus?: Focus
+  /** Small frames from the second before the flash, for moving strips. Camera shots only. */
+  burst?: HTMLCanvasElement[]
 }
 
 export interface Design {
   layout: LayoutId
   theme: string
   customColor: string
+  customColor2: string
+  customPattern: PatternId
   filter: FilterId
   mirror: boolean
   caption: string
@@ -23,6 +28,7 @@ export interface Design {
   showDate: boolean
   date: Date
   stickers: PlacedSticker[]
+  strokes: Stroke[]
   showThemeDeco: boolean
   credit: boolean
 }
@@ -65,7 +71,13 @@ function fitFont(ctx: CanvasRenderingContext2D, text: string, weight: string, fa
 export function themeDeco(design: Design, L: Layout): PlacedSticker[] {
   const t = THEME_MAP[design.theme]
   if (!design.showThemeDeco || !t?.deco) return []
-  return t.deco(L).map((d, i) => ({ ...d, uid: `deco-${i}` }))
+  return t.deco(L).map((d, i) => {
+    const s = { ...d, uid: `deco-${i}` }
+    // Frames place caption decorations at the left and right of a footer below the photos. On the
+    // sideways strip the caption is a column at the end, so put them above and below it instead.
+    const byCaption = L.id === 'wide' && Math.abs(d.y - 0.5) < 0.3 && (d.x < 0.2 || d.x > 0.8)
+    return byCaption ? { ...s, x: (L.footer.x + L.footer.w / 2) / L.width, y: d.x < 0.5 ? 0.17 : 0.85 } : s
+  })
 }
 
 export function drawSticker(ctx: CanvasRenderingContext2D, s: PlacedSticker, W: number, H: number) {
@@ -87,7 +99,7 @@ export function drawSticker(ctx: CanvasRenderingContext2D, s: PlacedSticker, W: 
  */
 export function renderDesign(shots: Shot[], design: Design, scale = 1, includeUserStickers = true): HTMLCanvasElement {
   const L = LAYOUTS[design.layout]
-  const theme = THEME_MAP[design.theme] ?? THEME_MAP.coquette
+  const theme = THEME_MAP[design.theme] ?? THEME_MAP.house
   const W = L.width
   const H = L.height
   const out = makeCanvas(W * scale, H * scale)
@@ -95,7 +107,7 @@ export function renderDesign(shots: Shot[], design: Design, scale = 1, includeUs
   ctx.scale(scale, scale)
   ctx.imageSmoothingQuality = 'high'
 
-  theme.bg(ctx, L, W, H, design.customColor)
+  theme.bg(ctx, L, W, H, { color: design.customColor, color2: design.customColor2, pattern: design.customPattern })
 
   const ph = theme.photo
   L.cells.forEach((cell, i) => {
@@ -112,8 +124,9 @@ export function renderDesign(shots: Shot[], design: Design, scale = 1, includeUs
       ctx.save()
       if (ph.shadow) {
         ctx.shadowColor = 'rgba(90,40,60,0.18)'
-        ctx.shadowBlur = 16
-        ctx.shadowOffsetY = 6
+        // Canvas shadows ignore ctx.scale, so size them by hand or thumbnails and prints disagree.
+        ctx.shadowBlur = 16 * scale
+        ctx.shadowOffsetY = 6 * scale
       }
       ctx.fillStyle = ph.border ? ph.borderColor : 'rgba(0,0,0,0)'
       rounded(ctx, outer, ph.radius + ph.border * 0.6)
@@ -128,7 +141,8 @@ export function renderDesign(shots: Shot[], design: Design, scale = 1, includeUs
       const img = cachedPhoto(shot, inner.w * scale, inner.h * scale, design.filter, design.mirror, i * 101 + 7)
       ctx.drawImage(img, inner.x, inner.y, inner.w, inner.h)
     } else {
-      ctx.fillStyle = 'rgba(255,255,255,0.55)'
+      // not taken yet: still dark
+      ctx.fillStyle = '#2b0a13'
       ctx.fillRect(inner.x, inner.y, inner.w, inner.h)
     }
     ctx.restore()
@@ -142,6 +156,13 @@ export function renderDesign(shots: Shot[], design: Design, scale = 1, includeUs
     ctx.restore()
   }
 
+  if (design.theme === 'custom' && design.customPattern !== 'plain' && (design.caption.trim() || design.showDate)) {
+    ctx.fillStyle = design.customColor
+    ctx.beginPath()
+    ctx.roundRect(L.footer.x, L.footer.y + L.footer.h * 0.14, L.footer.w, L.footer.h * 0.68, 28)
+    ctx.fill()
+  }
+
   // caption + date
   const f = L.footer
   const ink = theme.text === 'auto' ? inkFor(design.customColor) : theme.text
@@ -153,7 +174,7 @@ export function renderDesign(shots: Shot[], design: Design, scale = 1, includeUs
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   const cx = f.x + f.w / 2
-  const base = Math.min(f.w * 0.15, f.h * 0.36) * font.scale
+  const base = (L.id === 'wide' ? f.w * 0.24 : Math.min(f.w * 0.15, f.h * 0.36)) * font.scale
   if (caption) {
     const size = fitFont(ctx, caption, font.weight, font.css, base, f.w * 0.8)
     const cy = f.y + f.h * (showFooterDate ? 0.4 : 0.5)
@@ -169,7 +190,7 @@ export function renderDesign(shots: Shot[], design: Design, scale = 1, includeUs
       ctx.lineWidth = size * 0.14
       ctx.strokeStyle = ink
       ctx.shadowColor = 'rgba(255,255,255,0.9)'
-      ctx.shadowBlur = size * 0.25
+      ctx.shadowBlur = size * 0.25 * scale
       ctx.strokeText(caption, cx, cy)
       ctx.shadowBlur = 0
       ctx.fillStyle = g
@@ -182,7 +203,7 @@ export function renderDesign(shots: Shot[], design: Design, scale = 1, includeUs
     const dateFont = fontKey === 'pixel' ? FONTS.pixel : fontKey === 'serif' ? FONTS.serif : FONTS.round
     ctx.globalAlpha = 0.85
     fitFont(ctx, dateText, dateFont.weight, dateFont.css, ds, f.w * 0.8)
-    ctx.fillText(dateText, cx, f.y + f.h * (caption ? 0.72 : 0.5))
+    ctx.fillText(dateText, cx, f.y + f.h * (caption ? (L.id === 'wide' ? 0.54 : 0.68) : 0.5))
     ctx.globalAlpha = 1
   }
   if (design.credit) {
@@ -193,6 +214,7 @@ export function renderDesign(shots: Shot[], design: Design, scale = 1, includeUs
   }
 
   for (const s of themeDeco(design, L)) drawSticker(ctx, s, W, H)
+  for (const s of design.strokes) drawStroke(ctx, s, W, H)
   if (includeUserStickers) for (const s of design.stickers) drawSticker(ctx, s, W, H)
   return out
 }
@@ -211,29 +233,31 @@ export function renderExport(kind: ExportKind, shots: Shot[], design: Design): E
   const L = LAYOUTS[design.layout]
   const base = `${BRAND.handle}-${localDateStamp()}`
   if (kind === 'png') {
-    const scale = L.width <= 600 ? 2 : 1.5
+    const scale = isStripLayout(L) ? 2 : 1.5
     return { canvas: renderDesign(shots, design, scale), dpi: 300 * scale, filename: `${base}.png` }
   }
   if (kind === 'print2x6') {
     return { canvas: renderDesign(shots, design, 1), dpi: 300, filename: `${base}-2x6-print.png` }
   }
   if (kind === 'print4x6') {
-    const W = 1200
-    const H = 1800
+    // The sideways strip prints on a landscape sheet, two rows; everything else is portrait.
+    const side = L.width > L.height
+    const W = side ? 1800 : 1200
+    const H = side ? 1200 : 1800
     const c = makeCanvas(W, H)
     const ctx = c.getContext('2d')!
     ctx.fillStyle = '#ffffff'
     ctx.fillRect(0, 0, W, H)
-    if (L.width <= 600) {
+    if (isStripLayout(L)) {
       const strip = renderDesign(shots, design, 1)
       ctx.drawImage(strip, 0, 0)
-      ctx.drawImage(strip, 600, 0)
+      ctx.drawImage(strip, side ? 0 : 600, side ? 600 : 0)
       ctx.strokeStyle = 'rgba(0,0,0,0.25)'
       ctx.lineWidth = 2
       ctx.setLineDash([12, 12])
       ctx.beginPath()
-      ctx.moveTo(600, 0)
-      ctx.lineTo(600, H)
+      ctx.moveTo(side ? 0 : 600, side ? 600 : 0)
+      ctx.lineTo(side ? W : 600, side ? 600 : H)
       ctx.stroke()
     } else {
       const img = renderDesign(shots, design, 1)
@@ -242,44 +266,55 @@ export function renderExport(kind: ExportKind, shots: Shot[], design: Design): E
     }
     return { canvas: c, dpi: 300, filename: `${base}-4x6-print.png` }
   }
-  // story 1080 x 1920
+  return { canvas: renderStory(renderDesign(shots, design, 2)), dpi: null, filename: `${base}-story.png` }
+}
+
+/**
+ * 1080×1920 backdrop: the strip taped to our red wall, caught by the flash, with a hard shadow.
+ * The top and bottom 250 px stay clear for Instagram's own buttons.
+ */
+export function renderStory(img: HTMLCanvasElement, into?: HTMLCanvasElement) {
   const W = 1080
   const H = 1920
-  const c = makeCanvas(W, H)
+  const c = into ?? makeCanvas(W, H)
   const ctx = c.getContext('2d')!
-  // Contrasting dotted-paper backdrop (the strip's own background blended in before), a 4° tilt and
-  // a strip of washi tape. Top and bottom 250 px stay clear for Instagram's own UI.
-  const dark = design.theme === 'film' || design.theme === 'midnight'
-  ctx.fillStyle = dark ? '#2a1d24' : '#fff8f3'
+  const g = ctx.createRadialGradient(W * 0.46, H * 0.44, 0, W * 0.46, H * 0.44, H * 0.62)
+  g.addColorStop(0, '#e8485f')
+  g.addColorStop(0.45, '#cf2f49')
+  g.addColorStop(1, '#5e0f23')
+  ctx.fillStyle = g
   ctx.fillRect(0, 0, W, H)
-  ctx.fillStyle = dark ? 'rgba(255,194,214,0.16)' : 'rgba(255,143,177,0.32)'
-  for (let y = 18; y < H; y += 36)
-    for (let x = 18; x < W; x += 36) {
-      ctx.beginPath()
-      ctx.arc(x, y, 3, 0, Math.PI * 2)
-      ctx.fill()
-    }
-  const img = renderDesign(shots, design, 2)
-  const maxH = H - 2 * 290
-  const maxW = W * 0.8
-  const s = Math.min(maxW / img.width, maxH / img.height)
+  const s = Math.min((W * 0.82) / img.width, (H - 2 * 280) / img.height)
   const w = img.width * s
   const h = img.height * s
   ctx.save()
   ctx.translate(W / 2, H / 2)
-  ctx.rotate((-4 * Math.PI) / 180)
-  ctx.shadowColor = 'rgba(60,20,40,0.3)'
-  ctx.shadowBlur = 44
-  ctx.shadowOffsetY = 20
+  ctx.rotate((-3 * Math.PI) / 180)
+  ctx.fillStyle = 'rgba(70,4,20,0.55)'
+  // A paper border, so frames as red as the wall still read as a print.
+  const b = 12
+  ctx.fillRect(-w / 2 - b + 26, -h / 2 - b + 18, w + b * 2, h + b * 2)
+  ctx.fillStyle = '#fff5ec'
+  ctx.fillRect(-w / 2 - b, -h / 2 - b, w + b * 2, h + b * 2)
   ctx.drawImage(img, -w / 2, -h / 2, w, h)
-  ctx.shadowColor = 'transparent'
-  // washi tape across the top edge
-  ctx.rotate((7 * Math.PI) / 180)
-  ctx.fillStyle = 'rgba(255,194,214,0.82)'
-  const tw = Math.min(260, w * 0.7)
-  ctx.fillRect(-tw / 2, -h / 2 - 34, tw, 70)
-  ctx.fillStyle = 'rgba(255,255,255,0.45)'
-  for (let x = -tw / 2 + 14; x < tw / 2; x += 34) ctx.fillRect(x, -h / 2 - 34, 14, 70)
   ctx.restore()
-  return { canvas: c, dpi: null, filename: `${base}-story.png` }
+  return c
+}
+
+/**
+ * Every frame of a moving strip: each photo slot plays the second before its flash, out and back.
+ * Returns null when no photo has motion (uploads). Frame 0 is the start, and callers play the list
+ * forwards then backwards.
+ */
+export async function renderMoving(shots: Shot[], design: Design, scale: number): Promise<HTMLCanvasElement[] | null> {
+  const n = Math.min(...shots.map((s) => s.burst?.length || Infinity))
+  if (!Number.isFinite(n) || n < 2) return null
+  const out: HTMLCanvasElement[] = []
+  for (let k = 0; k < n; k++) {
+    const at = shots.map((s) => (s.burst?.length ? { id: `${s.id}~${k}`, canvas: s.burst[k], focus: s.focus } : s))
+    out.push(renderDesign(at, design, scale))
+    await new Promise((r) => setTimeout(r, 0))
+  }
+  clearPhotoCache()
+  return out
 }

@@ -138,6 +138,62 @@ export async function makeGif(shots: Shot[], filter: FilterId, mirror: boolean, 
   return new Blob([gif.bytes() as BlobPart], { type: 'image/gif' })
 }
 
+// ---------- moving strips ----------
+
+const STEP = 110 // ms per frame
+/** Forwards then back, without repeating the two end frames, so the loop is seamless. */
+const pingPong = (n: number) => [...Array(n).keys(), ...Array.from({ length: Math.max(0, n - 2) }, (_, i) => n - 2 - i)]
+
+export async function movingGif(frames: HTMLCanvasElement[]): Promise<Blob> {
+  const { width: W, height: H } = frames[0]
+  const gif = GIFEncoder()
+  const first = frames[0].getContext('2d')!.getImageData(0, 0, W, H).data
+  // One palette for the whole loop: smaller file and no colour flicker between frames.
+  const palette = quantize(first, 256)
+  const indexed: Uint8Array[] = []
+  for (const f of frames) {
+    indexed.push(applyPalette(f.getContext('2d')!.getImageData(0, 0, W, H).data, palette))
+    await new Promise((r) => setTimeout(r, 0))
+  }
+  pingPong(frames.length).forEach((k, i) => gif.writeFrame(indexed[k], W, H, { palette: i ? undefined : palette, delay: STEP, repeat: 0 }))
+  gif.finish()
+  return new Blob([gif.bytes() as BlobPart], { type: 'image/gif' })
+}
+
+/** The video type this browser can record, MP4 first because Instagram and Photos want it. */
+export function videoType(): string | null {
+  if (typeof MediaRecorder === 'undefined' || !('captureStream' in HTMLCanvasElement.prototype)) return null
+  return ['video/mp4;codecs=avc1.640028', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t)) ?? null
+}
+
+/** Records the loop in real time (about six seconds). `paint` draws frame k onto the canvas. */
+export async function movingVideo(count: number, w: number, h: number, paint: (k: number, c: HTMLCanvasElement) => void, onProgress: (p: number) => void): Promise<Blob> {
+  const type = videoType()
+  if (!type) throw new Error('This browser cannot record video')
+  const c = makeCanvas(w, h)
+  paint(0, c)
+  const stream = c.captureStream(30)
+  const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 9_000_000 })
+  const parts: Blob[] = []
+  rec.ondataavailable = (e) => e.data.size && parts.push(e.data)
+  const stopped = new Promise<void>((resolve, reject) => {
+    rec.onstop = () => resolve()
+    rec.onerror = () => reject(new Error('Recording failed'))
+  })
+  const loop = pingPong(count)
+  const total = loop.length * 3
+  rec.start()
+  for (let i = 0; i < total; i++) {
+    paint(loop[i % loop.length], c)
+    onProgress((i + 1) / total)
+    await new Promise((r) => setTimeout(r, STEP))
+  }
+  rec.stop()
+  await stopped
+  stream.getTracks().forEach((t) => t.stop())
+  return new Blob(parts, { type: type.split(';')[0] })
+}
+
 // ---------- individual photos ----------
 
 export async function makeFramesZip(shots: Shot[], filter: FilterId, mirror: boolean, prefix: string): Promise<Blob> {

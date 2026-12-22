@@ -24,13 +24,15 @@ Post these from your own account. The live link is https://mochibooth.pages.dev 
 
 Hey! I made mochi booth, a photobooth that runs in your browser: https://mochibooth.pages.dev
 
-Open it on your phone or laptop, take up to 4 shots with a countdown and flash, then decorate the strip and save it.
+Open it on your phone or laptop, pose for the countdown, keep your best shots, then decorate the strip and save it.
 
 What it has:
 
-- 4 layouts: two strips, a grid and a polaroid
-- 10 frame themes (coquette lace, Y2K digicam, disposable film and more)
-- 8 filters, and 32 stickers you can drag, pinch and rotate, plus a custom caption and date
+- 7 papers: three kinds of strip, a grid, a six pack, a duo and a polaroid
+- strips that move: it keeps the second before each flash, so you can export a video or GIF where every photo plays
+- take extra shots, then pick the ones where nobody blinked
+- 14 frames (coquette lace, Y2K, disposable film, matcha stripes, a receipt) plus one you build yourself
+- 12 filters, 42 stickers, stickers from your own words or pictures, and pens to draw on the strip
 - pose prompts if your group freezes up
 - retake any single photo, and drag to reframe each one
 - exports: HD PNG, Instagram Story size, a GIF, a print-ready 2×6" strip and a 4×6" print sheet, both at 300 DPI

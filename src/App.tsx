@@ -1,31 +1,35 @@
 import { useCallback, useEffect, useState } from 'react'
 import Home from './components/Home'
 import Booth from './components/Booth'
+import Pick from './components/Pick'
 import Studio from './components/Studio'
 import { LAYOUTS, type LayoutId } from './lib/layouts'
 import { prepareStickers } from './lib/stickers'
 import type { Design, Shot } from './lib/render'
 import { freshDesign } from './lib/design'
 import { clearPhotoCache } from './lib/render'
+import { mochiSvg } from './lib/mochi'
+import type { FilterId } from './lib/filters'
 
-type Screen = 'home' | 'booth' | 'studio'
+type Screen = 'home' | 'booth' | 'pick' | 'studio'
 
 const CANVAS_FONTS = [
-  '400 20px Fredoka',
+  '400 20px "Mochiy Pop One"',
   '600 20px Fredoka',
   'italic 400 20px "Instrument Serif"',
   '700 20px Caveat',
   '400 20px Pacifico',
   '400 20px VT323',
 ]
+const WAITING = mochiSvg({ flavour: 'rice', hat: 'strawberry', eyes: 'closed', mouth: 'smile' })
 
 export default function App() {
   const [ready, setReady] = useState(false)
   const [screen, setScreen] = useState<Screen>('home')
-  const [layout, setLayout] = useState<LayoutId>('strip4')
   const [shots, setShots] = useState<Shot[]>([])
   const [retakeIndex, setRetakeIndex] = useState<number | null>(null)
   const [design, setDesign] = useState<Design>(() => freshDesign('strip4'))
+  const layout = design.layout
 
   useEffect(() => {
     let alive = true
@@ -54,35 +58,36 @@ export default function App() {
     window.scrollTo({ top: 0 })
   }, [screen])
 
-  const startBooth = useCallback((id: LayoutId) => {
-    setLayout(id)
+  const startBooth = useCallback((id: LayoutId, theme?: string) => {
     setShots([])
     setRetakeIndex(null)
     clearPhotoCache()
-    setDesign((d) => ({ ...freshDesign(id, d.theme), customColor: d.customColor }))
+    setDesign((d) => ({
+      ...freshDesign(id, theme ?? d.theme),
+      filter: d.filter,
+      customColor: d.customColor,
+      customColor2: d.customColor2,
+      customPattern: d.customPattern,
+    }))
     setScreen('booth')
   }, [])
 
-  const onShotsDone = useCallback(
-    (taken: Shot[]) => {
-      if (retakeIndex !== null) {
-        setShots((prev) => prev.map((s, i) => (i === retakeIndex ? taken[0] : s)))
-        setRetakeIndex(null)
-      } else {
-        setShots(taken)
-        setDesign((d) => ({ ...d, layout, date: new Date() }))
-      }
+  const onShotsDone = (taken: Shot[]) => {
+    if (retakeIndex !== null) {
+      setShots((prev) => prev.map((s, i) => (i === retakeIndex ? taken[0] : s)))
+      setRetakeIndex(null)
       setScreen('studio')
-    },
-    [retakeIndex, layout],
-  )
+      return
+    }
+    setShots(taken)
+    setDesign((d) => ({ ...d, date: new Date() }))
+    setScreen(taken.length > LAYOUTS[layout].shots ? 'pick' : 'studio')
+  }
 
   if (!ready) {
     return (
-      <div className="grid min-h-dvh place-items-center">
-        <div className="animate-pulse text-4xl" aria-label="Loading">
-          🎀
-        </div>
+      <div className="grid min-h-dvh place-items-center" role="status" aria-label="Loading">
+        <svg viewBox="-112 -216 224 226" className="h-28 w-28" dangerouslySetInnerHTML={{ __html: `<g class="mochi">${WAITING}</g>` }} />
       </div>
     )
   }
@@ -90,15 +95,31 @@ export default function App() {
   if (screen === 'booth') {
     return (
       <Booth
-        layout={LAYOUTS[retakeIndex !== null ? design.layout : layout]}
-        count={retakeIndex !== null ? 1 : LAYOUTS[layout].shots}
+        layout={LAYOUTS[layout]}
+        design={design}
         retakeIndex={retakeIndex}
+        onLayout={(id) => setDesign((d) => ({ ...d, layout: id }))}
+        onFilter={(filter: FilterId) => setDesign((d) => ({ ...d, filter }))}
         onDone={onShotsDone}
         onExit={() => {
           if (retakeIndex !== null) {
             setRetakeIndex(null)
             setScreen('studio')
           } else setScreen('home')
+        }}
+      />
+    )
+  }
+
+  if (screen === 'pick' && shots.length) {
+    return (
+      <Pick
+        shots={shots}
+        design={design}
+        onAgain={() => startBooth(layout)}
+        onDone={(ordered) => {
+          setShots(ordered)
+          setScreen('studio')
         }}
       />
     )
@@ -115,10 +136,13 @@ export default function App() {
           setRetakeIndex(i)
           setScreen('booth')
         }}
-        onRetakeAll={() => startBooth(design.layout)}
+        onRetakeAll={() => {
+          if (confirm('Retake every photo? This strip and its decorations will be cleared.')) startBooth(layout)
+        }}
         onHome={() => {
-          if (confirm('Start over? Your current strip will be cleared.')) {
+          if (confirm('Leave this strip? It will be cleared unless you saved it or put it on your shelf.')) {
             setShots([])
+            clearPhotoCache()
             setScreen('home')
           }
         }}
@@ -126,5 +150,5 @@ export default function App() {
     )
   }
 
-  return <Home initialLayout={layout} onStart={startBooth} />
+  return <Home layout={layout} onStart={startBooth} />
 }

@@ -12,23 +12,37 @@ export interface PlacedSticker {
   rot: number
 }
 
-export type FontKey = 'serif' | 'round' | 'hand' | 'script' | 'pixel'
+export type FontKey = 'serif' | 'round' | 'hand' | 'script' | 'pixel' | 'mochi'
 
 export const FONTS: Record<FontKey, { label: string; css: string; weight: string; scale: number }> = {
-  serif: { label: 'Aa Serif', css: "'Instrument Serif', serif", weight: 'italic 400', scale: 1.15 },
-  round: { label: 'Aa Bubbly', css: "'Fredoka', sans-serif", weight: '600', scale: 0.92 },
-  hand: { label: 'Aa Diary', css: "'Caveat', cursive", weight: '700', scale: 1.15 },
-  script: { label: 'Aa Retro', css: "'Pacifico', cursive", weight: '400', scale: 0.82 },
-  pixel: { label: 'Aa Pixel', css: "'VT323', monospace", weight: '400', scale: 1.15 },
+  serif: { label: 'Serif', css: "'Instrument Serif', serif", weight: 'italic 400', scale: 1.15 },
+  round: { label: 'Bubbly', css: "'Fredoka', sans-serif", weight: '600', scale: 0.92 },
+  hand: { label: 'Diary', css: "'Caveat', cursive", weight: '700', scale: 1.15 },
+  script: { label: 'Retro', css: "'Pacifico', cursive", weight: '400', scale: 0.82 },
+  pixel: { label: 'Pixel', css: "'VT323', monospace", weight: '400', scale: 1.15 },
+  mochi: { label: 'Mochi', css: "'Mochiy Pop One', sans-serif", weight: '400', scale: 0.78 },
+}
+
+export type PatternId = 'plain' | 'checks' | 'dots' | 'stripes' | 'hearts' | 'stars'
+export const PATTERNS: { id: PatternId; name: string }[] = [
+  { id: 'plain', name: 'Plain' },
+  { id: 'checks', name: 'Checks' },
+  { id: 'dots', name: 'Dots' },
+  { id: 'stripes', name: 'Stripes' },
+  { id: 'hearts', name: 'Hearts' },
+  { id: 'stars', name: 'Stars' },
+]
+export interface CustomFrame {
+  color: string
+  color2: string
+  pattern: PatternId
 }
 
 export interface Theme {
   id: string
   name: string
   vibe: string
-  /** CSS background for the picker swatch. */
-  swatch: string
-  bg: (ctx: CanvasRenderingContext2D, L: Layout, w: number, h: number, custom: string) => void
+  bg: (ctx: CanvasRenderingContext2D, L: Layout, w: number, h: number, custom: CustomFrame) => void
   photo: { radius: number; border: number; borderColor: string; shadow?: boolean; tilt?: number }
   text: string
   /** 'chrome' = Y2K metallic caption (gradient fill + coloured outline in `text`). */
@@ -82,7 +96,7 @@ function stampDates(ctx: CanvasRenderingContext2D, L: Layout, dateText: string) 
     ctx.textAlign = 'right'
     ctx.textBaseline = 'bottom'
     ctx.shadowColor = 'rgba(255,120,30,0.9)'
-    ctx.shadowBlur = size * 0.35
+    ctx.shadowBlur = size * 0.35 * ctx.getTransform().a
     ctx.fillStyle = '#ff9a3d'
     ctx.fillText(dateText, c.x + c.w - size * 0.6, c.y + c.h - size * 0.35)
   }
@@ -169,18 +183,84 @@ const corner = (L: Layout, id: string, fx: number, fy: number, size: number, rot
   id,
   x: fx,
   y: fy,
-  size: size * (L.width <= 600 ? 1.6 : 1),
+  size: size * (L.width <= 600 ? 1.6 : L.width > L.height ? 0.62 : 1),
   rot,
 })
 
 const isStrip = (L: Layout) => L.width <= 600
 
+function star(ctx: CanvasRenderingContext2D, x: number, y: number, R: number) {
+  ctx.beginPath()
+  for (let i = 0; i < 10; i++) {
+    const a = (Math.PI / 5) * i - Math.PI / 2
+    const r = i % 2 ? R * 0.48 : R
+    ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r)
+  }
+  ctx.closePath()
+  ctx.fill()
+}
+
+function drawPattern(ctx: CanvasRenderingContext2D, f: CustomFrame, w: number, h: number) {
+  fill(ctx, f.color, w, h)
+  ctx.fillStyle = f.color2
+  if (f.pattern === 'checks') {
+    const s = 50
+    for (let y = 0; y < h / s; y++) for (let x = 0; x < w / s; x++) if ((x + y) % 2) ctx.fillRect(x * s, y * s, s, s)
+  } else if (f.pattern === 'stripes') {
+    for (let x = 0; x < w; x += 60) ctx.fillRect(x, 0, 30, h)
+  } else if (f.pattern !== 'plain') {
+    const s = 56
+    for (let r = 0; r * s < h + s; r++)
+      for (let c = 0; c * s < w + s; c++) {
+        const x = c * s + (r % 2 ? s / 2 : 0)
+        const y = r * s
+        if (f.pattern === 'hearts') heartPath(ctx, x, y, 24)
+        else if (f.pattern === 'stars') star(ctx, x, y, 14)
+        else {
+          ctx.beginPath()
+          ctx.arc(x, y, 11, 0, Math.PI * 2)
+          ctx.fill()
+        }
+      }
+  }
+}
+
+/** Solid label behind the caption, for frames whose pattern would fight the text. */
+function plaque(ctx: CanvasRenderingContext2D, f: Rect, color: string, radius: number) {
+  ctx.fillStyle = color
+  ctx.beginPath()
+  ctx.roundRect(f.x, f.y + f.h * 0.14, f.w, f.h * 0.68, radius)
+  ctx.fill()
+}
+
+const footY = (L: Layout, k: number) => (L.footer.y + L.footer.h * k) / L.height
+const footX = (L: Layout, k: number) => (L.footer.x + L.footer.w * k) / L.width
+
 export const THEMES: Theme[] = [
+  {
+    id: 'house',
+    name: 'Azuki Flash',
+    vibe: 'the house frame: a red wall, caught by the flash',
+    bg(ctx, _L, w, h) {
+      const g = ctx.createRadialGradient(w * 0.45, h * 0.42, 0, w * 0.45, h * 0.42, Math.max(w, h) * 0.68)
+      g.addColorStop(0, '#e8485f')
+      g.addColorStop(0.5, '#cf2f49')
+      g.addColorStop(1, '#8c1630')
+      fill(ctx, g, w, h)
+    },
+    photo: { radius: 12, border: 10, borderColor: '#fff5ec', shadow: true },
+    text: '#fff5ec',
+    font: 'mochi',
+    dateStyle: 'dots',
+    deco: (L) =>
+      L.id === 'wide'
+        ? [corner(L, 'm-ichigo', footX(L, 0.5), 0.82, 0.16, -5)]
+        : [corner(L, 'm-ichigo', 0.13, footY(L, 0.68), 0.13, -8), corner(L, 'm-goma', 0.88, footY(L, 0.72), 0.12, 8)],
+  },
   {
     id: 'coquette',
     name: 'Coquette',
     vibe: 'bows, blush & lace',
-    swatch: 'linear-gradient(135deg,#ffe4ec,#ffc2d6)',
     bg(ctx, _L, w, h) {
       fill(ctx, '#ffe6ee', w, h)
       ctx.fillStyle = 'rgba(255,143,177,0.18)'
@@ -202,7 +282,7 @@ export const THEMES: Theme[] = [
         id: 'bow',
         x: (L.cells[0].x + L.cells[0].w * 0.06) / L.width,
         y: (L.cells[0].y + L.cells[0].w * 0.02) / L.height,
-        size: isStrip(L) ? 0.34 : 0.2,
+        size: isStrip(L) ? 0.34 : L.width > L.height ? 0.11 : 0.2,
         rot: -18,
       },
       corner(L, 'heart-pink', 0.12, (L.footer.y + L.footer.h * 0.5) / L.height, 0.08, -14),
@@ -213,7 +293,6 @@ export const THEMES: Theme[] = [
     id: 'y2k',
     name: 'Cyber Angel',
     vibe: 'Y2K chrome & sparkles',
-    swatch: 'linear-gradient(135deg,#d9c8ff,#a8d8ff,#ffd6f0)',
     bg(ctx, _L, w, h) {
       const g = ctx.createLinearGradient(0, 0, w, h)
       g.addColorStop(0, '#e2d4ff')
@@ -242,7 +321,6 @@ export const THEMES: Theme[] = [
     id: 'kawaii',
     name: 'Mochi Pop',
     vibe: 'kawaii purikura',
-    swatch: 'radial-gradient(circle at 30% 30%,#ffc2d6 18%,transparent 19%) 0 0/16px 16px,#fff6c7',
     bg(ctx, _L, w, h) {
       fill(ctx, '#fff4c2', w, h)
       ctx.fillStyle = '#ffc2d6'
@@ -268,13 +346,23 @@ export const THEMES: Theme[] = [
     id: 'film',
     name: 'Disposable',
     vibe: 'film strip & date stamp',
-    swatch: 'repeating-linear-gradient(90deg,#111 0 6px,#2a2a2a 6px 9px)',
     bg(ctx, L, w, h) {
       fill(ctx, '#121212', w, h)
       ctx.fillStyle = '#f4efe6'
       const hole = isStrip(L) ? 14 : 22
       const gap = hole * 2.2
       const edge = (L.cells[0].x - hole) / 2
+      if (w > h) {
+        // sideways strip: the sprockets run along the top and bottom instead
+        const e = (L.cells[0].y - 14) / 2
+        for (let x = 16; x < w - 14; x += 31) {
+          ctx.beginPath()
+          ctx.roundRect(x, e, 18, 14, 3)
+          ctx.roundRect(x, h - e - 14, 18, 14, 3)
+          ctx.fill()
+        }
+        return
+      }
       for (let y = gap / 2; y < h - hole; y += gap) {
         ctx.beginPath()
         ctx.roundRect(edge, y, hole, hole * 1.3, 3)
@@ -294,7 +382,6 @@ export const THEMES: Theme[] = [
     id: 'scrapbook',
     name: 'Scrapbook',
     vibe: 'diary pages & washi tape',
-    swatch: 'repeating-linear-gradient(0deg,#f7efe1 0 9px,#e7dccb 9px 10px)',
     bg(ctx, _L, w, h) {
       fill(ctx, '#f8f0e1', w, h)
       ctx.strokeStyle = 'rgba(160,140,110,0.22)'
@@ -334,7 +421,6 @@ export const THEMES: Theme[] = [
     id: 'cherry',
     name: 'Cherry Picnic',
     vibe: 'red gingham & cherries',
-    swatch: 'repeating-linear-gradient(0deg,rgba(226,40,72,.5) 0 8px,transparent 8px 16px),repeating-linear-gradient(90deg,rgba(226,40,72,.5) 0 8px,#fff 8px 16px)',
     bg(ctx, _L, w, h) {
       fill(ctx, '#ffffff', w, h)
       const s = 40
@@ -362,7 +448,6 @@ export const THEMES: Theme[] = [
     id: 'cloud',
     name: 'Daydream',
     vibe: 'baby blue & clouds',
-    swatch: 'linear-gradient(180deg,#a8d8ff,#e8f5ff)',
     bg(ctx, _L, w, h) {
       const g = ctx.createLinearGradient(0, 0, 0, h)
       g.addColorStop(0, '#a9d6ff')
@@ -394,7 +479,6 @@ export const THEMES: Theme[] = [
     id: 'clean',
     name: 'Clean Girl',
     vibe: 'minimal & editorial',
-    swatch: '#f7f3ee',
     bg(ctx, _L, w, h) {
       fill(ctx, '#f8f4ef', w, h)
     },
@@ -407,7 +491,6 @@ export const THEMES: Theme[] = [
     id: 'midnight',
     name: 'Starry Night',
     vibe: 'midnight & gold',
-    swatch: 'radial-gradient(circle at 70% 30%,#fff 1px,transparent 2px) 0 0/10px 10px,#1d1838',
     bg(ctx, _L, w, h) {
       const g = ctx.createLinearGradient(0, 0, 0, h)
       g.addColorStop(0, '#191435')
@@ -430,12 +513,95 @@ export const THEMES: Theme[] = [
     deco: (L) => [corner(L, 'moon', 0.88, (L.footer.y + L.footer.h * 0.45) / L.height, 0.1, -10)],
   },
   {
+    id: 'noir',
+    name: 'Coquette Noir',
+    vibe: 'black lace and one bow',
+    bg(ctx, _L, w, h) {
+      fill(ctx, '#1d0a12', w, h)
+      ctx.fillStyle = 'rgba(255,179,199,0.1)'
+      for (let y = 20, r = 0; y < h; y += 64, r++) for (let x = (r % 2) * 32 + 18; x < w; x += 64) heartPath(ctx, x, y, 18)
+      scallopEdge(ctx, w, h, '#5a1f33', w <= 600 ? 18 : 24, '#8f3a55')
+    },
+    photo: { radius: 6, border: 7, borderColor: '#ffb3c7' },
+    text: '#ffc9d6',
+    font: 'serif',
+    dateStyle: 'words',
+    deco: (L) => [
+      { id: 'bow', x: (L.cells[0].x + L.cells[0].w * 0.5) / L.width, y: (L.cells[0].y + 6) / L.height, size: isStrip(L) ? 0.28 : L.width > L.height ? 0.09 : 0.17, rot: 0 },
+    ],
+  },
+  {
+    id: 'checker',
+    name: 'Skater Check',
+    vibe: 'black and rice checks',
+    bg(ctx, _L, w, h) {
+      drawPattern(ctx, { color: '#fff5ec', color2: '#1d1216', pattern: 'checks' }, w, h)
+    },
+    photo: { radius: 4, border: 9, borderColor: '#fff5ec' },
+    text: '#1d1216',
+    font: 'mochi',
+    dateStyle: 'dots',
+    after(ctx, L) {
+      plaque(ctx, L.footer, '#ff9db4', 18)
+    },
+  },
+  {
+    id: 'matcha',
+    name: 'Matcha Latte',
+    vibe: 'cafe stripes and a small friend',
+    bg(ctx, _L, w, h) {
+      drawPattern(ctx, { color: '#dfe9a9', color2: '#c3d480', pattern: 'stripes' }, w, h)
+    },
+    photo: { radius: 40, border: 10, borderColor: '#fffbe9' },
+    text: '#3d4d12',
+    font: 'round',
+    dateStyle: 'words',
+    after(ctx, L) {
+      plaque(ctx, L.footer, '#fffbe9', 60)
+    },
+    deco: (L) => [corner(L, 'm-matcha', L.id === 'wide' ? footX(L, 0.5) : 0.87, L.id === 'wide' ? 0.86 : footY(L, 0.84), 0.13, 6)],
+  },
+  {
+    id: 'receipt',
+    name: 'Receipt',
+    vibe: 'thermal paper, one memory to go',
+    bg(ctx, _L, w, h) {
+      fill(ctx, '#f7f6f3', w, h)
+      ctx.fillStyle = 'rgba(0,0,0,0.025)'
+      for (let y = 0; y < h; y += 7) ctx.fillRect(0, y, w, 2)
+    },
+    photo: { radius: 0, border: 0, borderColor: '#fff' },
+    text: '#25201f',
+    font: 'pixel',
+    dateStyle: 'dots',
+    after(ctx, L) {
+      const f = L.footer
+      ctx.strokeStyle = '#25201f'
+      ctx.lineWidth = 3
+      ctx.setLineDash([10, 9])
+      ctx.beginPath()
+      ctx.moveTo(f.x, f.y + f.h * 0.12)
+      ctx.lineTo(f.x + f.w, f.y + f.h * 0.12)
+      ctx.stroke()
+      ctx.setLineDash([])
+      ctx.fillStyle = '#25201f'
+      const r = seeded(29)
+      const bw = Math.min(f.w * 0.7, 460)
+      let x = f.x + (f.w - bw) / 2
+      const end = x + bw
+      while (x < end) {
+        const t = 2 + Math.floor(r() * 4) * 2
+        ctx.fillRect(x, f.y + f.h * 0.82, t, f.h * 0.12)
+        x += t + 3 + Math.floor(r() * 3) * 2
+      }
+    },
+  },
+  {
     id: 'custom',
-    name: 'Your color',
-    vibe: 'pick any color',
-    swatch: 'conic-gradient(#ff9ab8,#ffd27a,#b8ec9a,#a8d8ff,#c9b6ff,#ff9ab8)',
+    name: 'Make your own',
+    vibe: 'two colours and a pattern',
     bg(ctx, _L, w, h, custom) {
-      fill(ctx, custom, w, h)
+      drawPattern(ctx, custom, w, h)
     },
     photo: { radius: 18, border: 0, borderColor: '#fff' },
     text: 'auto',
