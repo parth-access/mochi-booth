@@ -1,12 +1,12 @@
-import { useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
+import { useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type RefObject, type SetStateAction } from 'react'
 import { LAYOUTS, LAYOUT_ORDER, cellAspect } from '../lib/layouts'
 import { FILTERS, renderPhoto } from '../lib/filters'
 import { FONTS, PATTERNS, THEMES, type FontKey } from '../lib/themes'
 import { STICKERS, makeImageSticker, makeWordSticker, stickerUrl, type StickerCategory, type StickerDef } from '../lib/stickers'
 import { INKS, PENS, type PenId } from '../lib/doodle'
 import { clearPhotoCache, renderDesign, type Design, type Shot } from '../lib/render'
-import { placeSticker, surprise } from '../lib/design'
-import { useHistory } from '../lib/useHistory'
+import { placeSticker, refit, surprise } from '../lib/design'
+import { useHistory, type History } from '../lib/useHistory'
 import { fileToCanvas } from '../lib/camera'
 import { buzz } from '../lib/fx'
 import StickerLayer from './StickerLayer'
@@ -38,6 +38,7 @@ interface Props {
   setShots: Dispatch<SetStateAction<Shot[]>>
   design: Design
   setDesign: Dispatch<SetStateAction<Design>>
+  historyRef: RefObject<History<Design> | null>
   onRetake: (i: number) => void
   onRetakeAll: () => void
   onHome: () => void
@@ -72,32 +73,30 @@ const LABELS: [string, string][] = [
 
 const icon = { size: 20, weight: 'bold' as const }
 
-export default function Studio({ shots, setShots, design, setDesign, onRetake, onRetakeAll, onHome }: Props) {
+export default function Studio({ shots, setShots, design, setDesign, historyRef, onRetake, onRetakeAll, onHome }: Props) {
   const [tab, setTab] = useState<Tab>('frame')
   const [selected, setSelected] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [reframing, setReframing] = useState<number | null>(null)
   const [layoutHint, setLayoutHint] = useState(false)
-  const [drawn, setDrawn] = useState(0)
   const [pen, setPen] = useState<{ pen: PenId; color: string; size: number }>({ pen: 'outline', color: INKS[0], size: 0.03 })
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const { undo, redo, canUndo, canRedo } = useHistory(design, setDesign)
+  const { undo, redo, canUndo, canRedo } = useHistory(design, setDesign, historyRef)
   const L = LAYOUTS[design.layout]
   const aspect = L.width / L.height
   const update = (patch: Partial<Design>) => setDesign((d) => ({ ...d, ...patch }))
 
-  // Render everything except the draggable stickers into the preview canvas.
-  const { stickers: _live, ...rest } = design
+  // Render everything except the draggable stickers, and the drawing that goes over them.
+  const { stickers: _live, strokes: _ink, ...rest } = design
   const renderKey = JSON.stringify({ ...rest, date: design.date.toDateString(), shots: shots.map((s) => [s.id, s.focus]) })
   useEffect(() => {
     const id = requestAnimationFrame(() => {
       const c = canvasRef.current
       if (!c) return
-      const img = renderDesign(shots, { ...design, stickers: [] }, 1, false)
+      const img = renderDesign(shots, { ...design, stickers: [], strokes: [] }, 1, false)
       c.width = img.width
       c.height = img.height
       c.getContext('2d')!.drawImage(img, 0, 0)
-      setDrawn((n) => n + 1)
     })
     return () => cancelAnimationFrame(id)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -175,9 +174,14 @@ export default function Studio({ shots, setShots, design, setDesign, onRetake, o
                 setSelected(null)
               }}
             />
-            {tab === 'draw' && (
-              <DrawLayer pen={pen} drawn={drawn} width={L.width} height={L.height} onStroke={(s) => setDesign((d) => ({ ...d, strokes: [...d.strokes, s] }))} />
-            )}
+            <DrawLayer
+              active={tab === 'draw'}
+              strokes={design.strokes}
+              pen={pen}
+              width={L.width}
+              height={L.height}
+              onStroke={(s) => setDesign((d) => ({ ...d, strokes: [...d.strokes, s] }))}
+            />
           </div>
         </div>
       </div>
@@ -213,7 +217,7 @@ export default function Studio({ shots, setShots, design, setDesign, onRetake, o
               hint={layoutHint}
               onLayout={(id) => {
                 if (Math.abs(cellAspect(LAYOUTS[id]) - cellAspect(L)) > 0.15) setLayoutHint(true)
-                update({ layout: id })
+                setDesign((d) => refit(d, id))
               }}
               onPhotos={() => setTab('photos')}
             />
@@ -276,16 +280,7 @@ export default function Studio({ shots, setShots, design, setDesign, onRetake, o
               </Group>
               <Toggle label="Date" on={design.showDate} set={(v) => update({ showDate: v })} />
               {design.showDate && (
-                <input
-                  type="date"
-                  aria-label="Date on the strip"
-                  value={toInputDate(design.date)}
-                  onChange={(e) => {
-                    const [y, m, d] = e.target.value.split('-').map(Number)
-                    if (y && m && d) update({ date: new Date(y, m - 1, d) })
-                  }}
-                  className="field"
-                />
+                <DateField value={design.date} onChange={(date) => update({ date })} />
               )}
               <Toggle label="Small mochi booth credit" on={design.credit} set={(v) => update({ credit: v })} />
             </div>
@@ -603,6 +598,25 @@ function Group({ label, children }: { label: string; children: ReactNode }) {
       <p className="mb-2 font-bold">{label}</p>
       <div className="flex flex-wrap gap-2">{children}</div>
     </div>
+  )
+}
+
+/** Typing a year passes through 0002, 0020 and 0202, so hold what is typed and only pass on whole years. */
+function DateField({ value, onChange }: { value: Date; onChange: (d: Date) => void }) {
+  const [draft, setDraft] = useState<string | null>(null)
+  return (
+    <input
+      type="date"
+      aria-label="Date on the strip"
+      value={draft ?? toInputDate(value)}
+      onChange={(e) => {
+        setDraft(e.target.value)
+        const [y, m, d] = e.target.value.split('-').map(Number)
+        if (y >= 1000 && y <= 9999 && m && d) onChange(new Date(y, m - 1, d))
+      }}
+      onBlur={() => setDraft(null)}
+      className="field"
+    />
   )
 }
 

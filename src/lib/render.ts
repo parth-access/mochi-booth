@@ -214,8 +214,8 @@ export function renderDesign(shots: Shot[], design: Design, scale = 1, includeUs
   }
 
   for (const s of themeDeco(design, L)) drawSticker(ctx, s, W, H)
-  for (const s of design.strokes) drawStroke(ctx, s, W, H)
   if (includeUserStickers) for (const s of design.stickers) drawSticker(ctx, s, W, H)
+  for (const s of design.strokes) drawStroke(ctx, s, W, H)
   return out
 }
 

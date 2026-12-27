@@ -125,7 +125,7 @@ export default function StickerLayer({ stickers, selected, onSelect, onChange, o
   return (
     <div
       ref={box}
-      className="absolute inset-0"
+      className="absolute inset-0 isolate"
       onPointerDown={(e) => {
         const g = gesture.current
         if (g && pointers.current.size === 1) {

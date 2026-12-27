@@ -28,7 +28,8 @@ interface Props {
   retakeIndex: number | null
   onLayout: (id: LayoutId) => void
   onFilter: (id: FilterId) => void
-  onDone: (shots: Shot[]) => void
+  /** `note` is something the visitor should know on the next screen, such as a photo that would not open. */
+  onDone: (shots: Shot[], note?: string) => void
   onExit: () => void
 }
 
@@ -58,6 +59,8 @@ export default function Booth({ layout, design, retakeIndex, onLayout, onFilter,
   const [finished, setFinished] = useState(false)
   // Set when the camera had no frame for a shot even after retrying; shown under the shutter.
   const [missed, setMissed] = useState<number | null>(null)
+  const [opening, setOpening] = useState(false)
+  const [uploadError, setUploadError] = useState('')
   // Each photo session gets an id. Stop, unmount, or a new session bumps it, so a sleeping
   // countdown from an older session sees it is no longer current and quits instead of resuming.
   const sessionRef = useRef(0)
@@ -91,13 +94,14 @@ export default function Booth({ layout, design, retakeIndex, onLayout, onFilter,
   }, [running, peek])
 
   const run = useCallback(async () => {
-    if (running || !live) return
+    if (running || opening || !live) return
     unlockAudio()
     const id = ++sessionRef.current
     const cancelled = () => sessionRef.current !== id
     setPanel(null)
     setRunning(true)
     setMissed(null)
+    setUploadError('')
     setTaken([])
     burstRef.current = []
     const got: Shot[] = []
@@ -152,7 +156,7 @@ export default function Booth({ layout, design, retakeIndex, onLayout, onFilter,
     if (sound) sparkleSound()
     await sleep(700)
     if (!cancelled()) onDone(got)
-  }, [running, live, count, timer, sound, capture, onDone])
+  }, [running, opening, live, count, timer, sound, capture, onDone])
 
   const cancel = () => {
     sessionRef.current++
@@ -162,6 +166,12 @@ export default function Booth({ layout, design, retakeIndex, onLayout, onFilter,
     setN(null)
     setTaken([])
   }
+
+  // The camera stopped partway through: end the session so its message shows instead of black photos.
+  useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- reacting to the camera, an outside system
+    if (running && !live) cancel()
+  }, [running, live])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -184,24 +194,34 @@ export default function Booth({ layout, design, retakeIndex, onLayout, onFilter,
     if (!files?.length) return
     const list = Array.from(files).slice(0, retaking ? 1 : layout.shots + 4)
     const shots: Shot[] = []
+    // Same counter as the countdown: leaving the booth or choosing files again makes this one stale.
+    const id = ++sessionRef.current
+    setOpening(true)
+    setUploadError('')
+    setMissed(null)
     for (const f of list) {
-      try {
-        shots.push({ id: `u${Date.now()}-${uid++}`, canvas: await fileToCanvas(f) })
-      } catch {
-        /* skip unreadable file */
-      }
+      const canvas = await fileToCanvas(f).catch(() => null)
+      if (sessionRef.current !== id) return
+      if (canvas) shots.push({ id: `u${Date.now()}-${uid++}`, canvas })
     }
-    if (!shots.length) return
+    setOpening(false)
+    const bad = list.length - shots.length
+    if (!shots.length) {
+      setUploadError(`${bad === 1 ? 'That file' : 'Those files'} could not be opened as ${bad === 1 ? 'a photo' : 'photos'}. Try a JPG or PNG.`)
+      return
+    }
     // Not enough photos? Repeat the last one so the layout is always full; they can swap later.
     const need = retaking ? 1 : layout.shots
+    const repeated = shots.length < need
     while (shots.length < need) shots.push({ ...shots[shots.length - 1], id: `u${Date.now()}-${uid++}` })
-    onDone(shots)
+    const lost = `${bad} ${bad === 1 ? 'photo' : 'photos'} could not be opened`
+    onDone(shots, bad ? (repeated ? `${lost}, so another one is repeated. You can swap it in Photos.` : `${lost} and ${bad === 1 ? 'was' : 'were'} left out.`) : undefined)
   }
 
   const mirrored = cam.facing === 'user'
   const at = Math.min(taken.length, count - 1)
   const toggle = (p: Panel) => setPanel((cur) => (cur === p ? null : p))
-  const idle = !running && !finished
+  const idle = !running && !finished && !opening
   const icon = { size: 20, weight: 'bold' as const }
 
   return (
@@ -341,7 +361,7 @@ export default function Booth({ layout, design, retakeIndex, onLayout, onFilter,
               Stop
             </button>
           ) : (
-            <button type="button" onClick={run} disabled={!live || finished} aria-label="Take photos" className="btn-mochi h-[5.25rem] w-28 p-0">
+            <button type="button" onClick={run} disabled={!live || finished || opening} aria-label="Take photos" className="btn-mochi h-[5.25rem] w-28 p-0">
               <CameraIcon size={38} weight="fill" />
             </button>
           )}
@@ -354,18 +374,22 @@ export default function Booth({ layout, design, retakeIndex, onLayout, onFilter,
             )}
           </div>
         </div>
-        <p role="status" className={`mt-2 min-h-5 text-center text-sm ${missed !== null && idle ? 'font-extrabold text-(--ink)' : 'text-(--soft)'}`}>
-          {missed !== null && idle && live
-            ? `The camera missed photo ${missed}, so nothing was saved. Press the shutter to go again.`
-            : live && idle
-              ? panel === 'extra'
-                ? `Take more than you need, then keep the best ${layout.shots}.`
-                : count > 1
-                  ? `Press the shutter once. It takes all ${count}.`
-                  : 'Press the shutter.'
-              : running
-                ? 'Look at the camera, not the screen.'
-                : ''}
+        <p role="status" className={`mt-2 min-h-5 text-center text-sm ${(missed !== null && idle) || uploadError ? 'font-extrabold text-(--ink)' : 'text-(--soft)'}`}>
+          {opening
+            ? 'Opening your photos'
+            : uploadError
+              ? uploadError
+              : missed !== null && idle && live
+                ? `The camera missed photo ${missed}, so nothing was saved. Press the shutter to go again.`
+                : live && idle
+                  ? panel === 'extra'
+                    ? `Take more than you need, then keep the best ${layout.shots}.`
+                    : count > 1
+                      ? `Press the shutter once. It takes all ${count}.`
+                      : 'Press the shutter.'
+                  : running
+                    ? 'Look at the camera, not the screen.'
+                    : ''}
         </p>
       </div>
 
@@ -474,6 +498,7 @@ function CameraState({ status, onRetry, onUpload }: { status: CamStatus; onRetry
     ],
     notfound: ['No camera here', 'Plug in a webcam, or upload photos you already have.'],
     busy: ['Something else has the camera', 'Close the other app or tab that is using it, then try again.'],
+    lost: ['The camera stopped', 'It was unplugged, or something else took it over. Try again, or upload photos you already have.'],
     insecure: ['This link is not secure', 'Cameras only work on https pages. Open the https version of this site.'],
     unsupported: ['This browser has no camera access', 'Open the page in Safari or Chrome, or upload photos you already have.'],
     error: ['The camera did not start', 'Try again, or upload photos you already have.'],

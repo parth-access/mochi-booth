@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { makeCanvas } from './filters'
 
-export type CamStatus = 'idle' | 'starting' | 'live' | 'denied' | 'notfound' | 'busy' | 'insecure' | 'unsupported' | 'error'
+export type CamStatus = 'idle' | 'starting' | 'live' | 'denied' | 'notfound' | 'busy' | 'lost' | 'insecure' | 'unsupported' | 'error'
 
 export function useCamera() {
   const videoRef = useRef<HTMLVideoElement | null>(null)
@@ -48,6 +48,12 @@ export function useCamera() {
           return
         }
         streamRef.current = stream
+        // Unplugged, permission withdrawn, or taken by the system. Our own stop() does not fire this.
+        stream.getVideoTracks()[0]?.addEventListener('ended', () => {
+          if (stale()) return
+          stop()
+          setStatus('lost')
+        })
         const v = videoRef.current
         if (v) {
           v.srcObject = stream
@@ -90,6 +96,9 @@ export function useCamera() {
   const capture = useCallback((): HTMLCanvasElement | null => {
     const v = videoRef.current
     if (!v || !v.videoWidth) return null
+    // A stopped or interrupted camera (a phone call, say) hands over black or frozen frames.
+    const track = streamRef.current?.getVideoTracks()[0]
+    if (!track || track.readyState !== 'live' || track.muted) return null
     // 1800 px is more than any layout prints, and it keeps eight photos inside an iPhone's canvas budget.
     const s = Math.min(1, 1800 / Math.max(v.videoWidth, v.videoHeight))
     const c = makeCanvas(v.videoWidth * s, v.videoHeight * s)

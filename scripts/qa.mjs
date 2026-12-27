@@ -32,7 +32,7 @@ async function flow(browser, name, ctxOpts) {
     const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
     if (over > 0) problems.push(`[${name}] ${where} scrolls sideways by ${over}px`)
   }
-  const strip = () => page.evaluate(() => document.querySelector('canvas[aria-label="Your strip"]')?.toDataURL())
+  const strip = () => page.evaluate(() => [...document.querySelectorAll('canvas[aria-label="Your strip"], canvas[aria-label^="Drawing area"]')].map((c) => c.toDataURL()).join())
 
   await page.goto(base)
   await button('Open the booth').first().waitFor()
