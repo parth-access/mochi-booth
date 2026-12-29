@@ -120,7 +120,7 @@ export default function Home({ layout, onStart }: Props) {
         <div>
           <h2 className="text-4xl leading-tight sm:text-6xl">Nobody else sees them</h2>
           <p className="mt-5 max-w-[34rem] text-lg leading-relaxed text-husk">
-            There is no server to send your photos to. Once this page has loaded, the camera, the frames and the print files all run on your own device. Close the tab and the photos are gone, unless you keep a strip on your shelf.
+            Your photos never leave your device. The camera, the frames and the print files all run right here in your browser. The site only counts visits and saved strips, never who. Close the tab and the photos are gone, unless you keep a strip on your shelf.
           </p>
         </div>
         <dl className="space-y-7 self-end text-lg leading-relaxed text-husk">
@@ -148,7 +148,7 @@ export default function Home({ layout, onStart }: Props) {
           </button>
         </div>
         <svg aria-hidden viewBox="0 250 1600 650" preserveAspectRatio="xMidYMax slice" className="mt-14 block h-[300px] w-full overflow-visible sm:mt-20 sm:h-[440px]" dangerouslySetInnerHTML={{ __html: crowdSvg(2) }} />
-        <p className="absolute inset-x-0 bottom-0 bg-azuki px-5 py-3 text-center text-sm text-husk">{BRAND.name} runs in your browser. No account, no uploads, no cookies.</p>
+        <p className="absolute inset-x-0 bottom-0 bg-azuki px-5 py-3 text-center text-sm text-husk">{BRAND.name} runs in your browser. No account, no photo uploads, no cookies.</p>
       </footer>
     </main>
   )

@@ -19,7 +19,7 @@ The whole booth ritual with no account, no watermark and no upload. Everything i
 Used in one sitting, often in the evening, passing one phone around or standing back from a laptop. Hosted on Cloudflare Pages at https://mochibooth.pages.dev, deployed from main.
 
 ## Capabilities and Constraints
-- No backend, analytics or cookies. Photos never leave the device.
+- Photos never leave the device. No cookies. The only backend is two anonymous daily totals (visits, saved strips) for `/admin`.
 - Pixel-level filters, because iOS Safari ignores canvas `filter`.
 - iOS canvas memory is limited; caches stay small.
 - Preview is mirrored, saved photos are not, with a toggle.

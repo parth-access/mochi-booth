@@ -3,7 +3,7 @@
 **Everyone squish in.** A free photobooth that runs in your browser. Pose, flash, decorate, then post it or print it at real size.
 
 - Free, no sign-up, no watermark
-- 100% on-device: no server, no uploads, no analytics, no cookies
+- Photos stay on the device: no uploads, no cookies. The site keeps two anonymous daily totals, visits and saved strips
 - Built for phones first (iPhone Safari, Android Chrome), and works on laptops
 
 > To rename it, change `src/config.ts` and the `<title>`/meta tags in `index.html`.
@@ -70,7 +70,7 @@ npm run qa         # end-to-end smoke test with a fake camera (needs `npm run pr
 
 ## Deploy for free
 
-It's a static site (`dist/`) with no environment variables or keys, so any static host works. **Supabase is not used**, because nothing needs a database or storage.
+It's a static site (`dist/`), so any static host works. Only the visitor counts need Cloudflare Pages (see below); elsewhere they quietly do nothing. **Supabase is not used**, because nothing needs a database or storage.
 
 ### Cloudflare Pages (chosen for launch)
 
@@ -96,6 +96,16 @@ It's a static site (`dist/`) with no environment variables or keys, so any stati
 Every `git push` to `main` redeploys automatically; other branches get their own preview URLs.
 
 *(No-GitHub option: `npm run build`, then in **Workers & Pages → Create → Pages → Upload assets**, drag in the `dist/` folder. Set `SITE_URL` in your shell before building: `SITE_URL=https://<project>.pages.dev npm run build`.)*
+
+### Visitor counts
+
+`/admin` shows visits and how many of them saved a strip. `functions/api/count.ts` adds one to a daily total in a Cloudflare D1 database (`wrangler.toml`), and `functions/admin.ts` draws the page. Only totals are stored: no addresses, devices, ids or cookies.
+
+- Set or change the password, then redeploy for it to take effect: `npx wrangler pages secret put ADMIN_PASSWORD --project-name mochibooth`. Make it long, since nothing limits guesses.
+- Sign in with any user name and that password. Opening `/admin` also stops that browser from being counted.
+- Counted as saved: strip, story, moving, flipbook and print files. Not counted: loose photos, the shelf and Print now.
+- Database changes go in `migrations/`: `npx wrangler d1 migrations apply mochibooth-counts --remote`.
+- Try it locally: `npm run build`, `npx wrangler d1 migrations apply mochibooth-counts --local`, then `npx wrangler pages dev --binding ADMIN_PASSWORD=test`.
 
 ### Alternative: Vercel
 

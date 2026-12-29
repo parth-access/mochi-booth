@@ -4,7 +4,7 @@ Post these from your own account. The live link is https://mochibooth.pages.dev 
 
 **Before the first post**
 - No iPhone on hand: the site was checked in Safari's engine (WebKit) at iPhone size, but not on a real iPhone. If a friend has one, ask them to take one strip and save it at https://mochibooth.pages.dev before you post. The full steps are in [device-checklist.md](device-checklist.md).
-- Cloudflare Web Analytics: checked on 2026-12-04, it's off (the live page loads no Cloudflare tracking script). If you ever turn it on, drop "nothing is tracked" from the posts.
+- The site counts visits and saved strips as anonymous daily totals (added 2026-12-29). Don't write "nothing is tracked" or "no backend" in the posts. Cloudflare Web Analytics is off.
 - Have one image ready to attach: a finished strip (`public/og.png` or a screenshot from `docs/screenshots/`).
 
 **Posting rules**
@@ -40,7 +40,7 @@ What it has:
 Things I cared about after reading complaints about other photobooth sites:
 
 - no account and no watermark
-- no backend: the page loads from Cloudflare, and after that nothing you make is sent anywhere
+- your photos stay on your device: nothing you make is sent anywhere. The site only counts visits and saved strips, not who
 - photos are saved un-mirrored, so text on your shirt reads the right way
 
 Stack: Vite + React + Tailwind and canvas. Filters are done pixel by pixel because iOS Safari ignores canvas filters. It's hosted free on Cloudflare Pages.
@@ -77,7 +77,7 @@ mochi booth (https://mochibooth.pages.dev) is a photobooth that runs fully in th
 - **iOS share sheet:** Safari rejects `navigator.share` if it fires too long after the tap, so slow exports fall back to a "tap to save" button, and to a plain download if Safari still refuses.
 - **Print exports:** the PNGs carry a real 300 DPI tag (a pHYs chunk), so 2×6 and 4×6 prints come out the right physical size.
 
-There's no backend and nothing you make is uploaded. Happy to answer questions.
+Nothing you make is uploaded. The only backend is an anonymous counter for visits and saved strips. Happy to answer questions.
 
 **For r/reactjs:** don't use the Showoff Saturday tag. Check the sub's rules for how it handles project posts (a flair or a weekly thread) and adapt the same body.
 
@@ -99,7 +99,7 @@ Which frames would you want added?
 
 ## Reply bank
 
-- **"Is it safe / do you store photos?"** No storage. The page loads from Cloudflare, then everything happens in your browser: no account, no backend, nothing uploaded. You can check the network tab while you take photos.
+- **"Is it safe / do you store photos?"** No storage. The page loads from Cloudflare, then everything happens in your browser: no account, no photos uploaded. The site adds one to a daily count when you visit or save, with nothing about you attached. You can check the network tab while you take photos.
 - **"Can I use it with friends on different phones?"** Not yet, it's on the list! For now everyone fits in one camera, and the pose prompts help.
 - **"Can I print it?"** Yes. Save the 2×6 strip or the 4×6 sheet (it holds two strips) and print at actual size. Both are 300 DPI.
 - **"My camera won't open"** Check that the site has camera permission in your browser settings. If it still won't open, use the upload button.

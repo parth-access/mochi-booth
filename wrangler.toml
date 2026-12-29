@@ -1,0 +1,10 @@
+# Cloudflare Pages settings. The admin password is not here: it is a secret, see README "Visitor counts".
+name = "mochibooth"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-12-04"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "mochibooth-counts"
+database_id = "9d0f17fc-4440-4669-842e-95254ee0b09d"
+migrations_dir = "migrations"

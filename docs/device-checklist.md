@@ -48,6 +48,6 @@ Tick each box, and write down anything odd with the phone model.
 
 ## Privacy sanity check
 - [ ] Try to close the tab with an unsaved strip: the browser asks "leave site?".
-- [ ] In Chrome DevTools → Network on a laptop, take and save a strip: no requests other than the page's own files.
+- [ ] In Chrome DevTools → Network on a laptop, take and save a strip: no requests other than the page's own files and `/api/count`, which sends one word (`visit`, `save` or `saver`).
 
 Record results in `docs/review-log.md` under the round they belong to.

@@ -6,10 +6,10 @@
   "scripts": {
     "dev": "vite",
     "dev:phone": "PHONE=1 vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && tsc -p functions && vite build",
     "preview": "vite preview",
-    "lint": "oxlint src",
-    "typecheck": "tsc -b",
+    "lint": "oxlint src functions",
+    "typecheck": "tsc -b && tsc -p functions",
     "qa": "node scripts/qa.mjs"
   },
   "dependencies": {

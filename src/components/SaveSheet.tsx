@@ -20,6 +20,7 @@ import {
   type SaveResult,
 } from '../lib/export'
 import { sparkleSound } from '../lib/fx'
+import { countSave } from '../lib/count'
 import { keepStrip } from '../lib/shelf'
 import { BRAND } from '../config'
 import {
@@ -59,7 +60,7 @@ export default function SaveSheet({ shots, design, onClose }: Props) {
   const touch = isTouch()
   const [prefix] = useState(() => `${BRAND.handle}-${localDateStamp()}`)
   // Set when Safari refused the share sheet because the export took too long after the tap.
-  const [pending, setPending] = useState<{ files: File[]; msg: string } | null>(null)
+  const [pending, setPending] = useState<{ files: File[]; msg: string; strip: boolean } | null>(null)
 
   useEffect(() => {
     closeRef.current?.focus()
@@ -107,9 +108,13 @@ export default function SaveSheet({ shots, design, onClose }: Props) {
     setTimeout(() => setToast((t) => (t === msg ? null : t)), ms)
   }
 
-  const handle = (res: SaveResult, files: File[], msg: string) => {
-    if (res === 'needs-tap') setPending({ files, msg })
-    else if (res !== 'cancelled') done(msg)
+  // `strip` is false for loose photos, which don't count as a saved strip.
+  const handle = (res: SaveResult, files: File[], msg: string, strip = true) => {
+    if (res === 'needs-tap') setPending({ files, msg, strip })
+    else if (res !== 'cancelled') {
+      if (strip) countSave()
+      done(msg)
+    }
   }
 
   const run = async (key: string, fn: () => Promise<void>) => {
@@ -262,7 +267,7 @@ export default function SaveSheet({ shots, design, onClose }: Props) {
                   if (touch) {
                     const files = await framesAsFiles(used, design.filter, design.mirror, prefix)
                     if (canShareFiles(files)) {
-                      handle(await shareFiles(files), files, 'Photos saved')
+                      handle(await shareFiles(files), files, 'Photos saved', false)
                       return
                     }
                   }
@@ -300,6 +305,7 @@ export default function SaveSheet({ shots, design, onClose }: Props) {
               const p = pending
               setPending(null)
               const res = await shareFiles(p.files)
+              if (p.strip && res !== 'cancelled') countSave()
               if (res === 'needs-tap') {
                 // Refused even right after a fresh tap, so it isn't about timing (e.g. the page is
                 // embedded somewhere that blocks sharing). Download instead of asking forever.

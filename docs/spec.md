@@ -23,7 +23,7 @@ A free photobooth that runs in the browser. You do the full booth ritual (countd
 | Mirror | Preview is mirrored; **saved photos are un-mirrored by default**, with a toggle | "text is backwards" complaint |
 | Export | HD PNG (strip 1200×3600), Story 1080×1920, 4×6 print sheet (two strips + cut line), exact 2×6 at 300 DPI, GIF, original photos (ZIP on desktop, share sheet on phone), direct print with true 4×6 page size. PNGs carry real 300 DPI metadata | resolution and printing complaints |
 | Save on phone | Native share sheet (→ "Save Image" to Photos or straight to IG), with download as the fallback | MMS and upload failures |
-| Privacy | Everything runs on the device. No backend, no analytics, no cookies. A warning before closing the tab with an unsaved strip | baseline expectation |
+| Privacy | Everything runs on the device. No cookies. Only anonymous daily totals of visits and saved strips are counted. A warning before closing the tab with an unsaved strip | baseline expectation |
 
 ### Delightful details (built)
 - Pose prompts for each shot ("finger hearts 🫰", "bunny ears on someone 🐰"), with shuffle. This fills the competitor gap for friend groups.
