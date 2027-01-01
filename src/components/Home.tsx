@@ -33,14 +33,35 @@ export default function Home({ layout, onStart }: Props) {
   const [papers, setPapers] = useState<Record<string, string>>({})
   const [frames, setFrames] = useState<Record<string, string>>({})
 
+  const papersRef = useRef<HTMLElement>(null)
+  const framesRef = useRef<HTMLElement>(null)
+
   useEffect(() => {
     let alive = true
+    // The prints below the fold are drawn once someone scrolls to them.
+    const watchers: IntersectionObserver[] = []
+    const reached = (section: HTMLElement, early: string) =>
+      new Promise<void>((resolve) => {
+        const io = new IntersectionObserver(
+          ([e]) => {
+            if (!e.isIntersecting) return
+            io.disconnect()
+            resolve()
+          },
+          { rootMargin: early },
+        )
+        io.observe(section)
+        watchers.push(io)
+      })
+    // The papers start right under the first screen, so only an actual scroll counts.
+    const atPapers = reached(papersRef.current!, '0px 0px -20px')
+    const atFrames = reached(framesRef.current!, '300px 0px')
     demoShots().then(async (shots) => {
       if (!alive) return
       setSamples(shots)
-      // Below the fold: draw one print at a time so the first screen stays smooth.
+      await atPapers
+      // One print at a time, so scrolling stays smooth.
       const wait = () => new Promise((r) => setTimeout(r, 40))
-      await new Promise((r) => setTimeout(r, 500))
       for (const id of LAYOUT_ORDER) {
         if (!alive) return
         const [theme, caption] = PAPER_FRAME[id]
@@ -48,6 +69,7 @@ export default function Home({ layout, onStart }: Props) {
         setPapers((p) => ({ ...p, [id]: url }))
         await wait()
       }
+      await atFrames
       for (const t of THEMES) {
         if (!alive) return
         const url = renderDesign(shots.slice(1), { ...freshDesign('strip3', t.id), caption: t.id === 'custom' ? 'yours' : t.name.toLowerCase() }, 0.6).toDataURL('image/jpeg', 0.88)
@@ -58,6 +80,7 @@ export default function Home({ layout, onStart }: Props) {
     })
     return () => {
       alive = false
+      watchers.forEach((io) => io.disconnect())
     }
   }, [])
 
@@ -71,7 +94,7 @@ export default function Home({ layout, onStart }: Props) {
       <Room samples={samples} onStart={() => go(layout)} />
       <Shelf />
 
-      <section className="px-5 pt-20 pb-24 sm:px-10 sm:pt-28 sm:pb-32">
+      <section ref={papersRef} className="px-5 pt-20 pb-24 sm:px-10 sm:pt-28 sm:pb-32">
         <h2 className="text-4xl leading-tight sm:text-6xl">Pick your paper</h2>
         <p className="mt-5 max-w-xl text-lg text-husk">Drawn to scale. Every one prints at its real size, and tapping one opens the booth with it loaded.</p>
         <ul className="no-scrollbar -mx-5 mt-10 flex items-end gap-6 overflow-x-auto px-5 pb-4 [--in:42px] sm:-mx-10 sm:px-10 xl:justify-between xl:[--in:clamp(38px,3.05vw,58px)]">
@@ -95,7 +118,7 @@ export default function Home({ layout, onStart }: Props) {
         </ul>
       </section>
 
-      <section className="overflow-hidden bg-lit pt-16 pb-20 sm:pt-24 sm:pb-28">
+      <section ref={framesRef} className="overflow-hidden bg-lit pt-16 pb-20 sm:pt-24 sm:pb-28">
         <div className="px-5 sm:px-10">
           <h2 className="text-4xl leading-tight sm:text-6xl">Then dress it up</h2>
           <p className="mt-5 max-w-2xl text-lg font-bold">
