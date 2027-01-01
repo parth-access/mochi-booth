@@ -266,7 +266,8 @@ export function renderExport(kind: ExportKind, shots: Shot[], design: Design): E
     }
     return { canvas: c, dpi: 300, filename: `${base}-4x6-print.png` }
   }
-  return { canvas: renderStory(renderDesign(shots, design, 2)), dpi: null, filename: `${base}-story.png` }
+  // Every layout is shrunk to fit a story even at scale 1, so drawing it bigger only costs memory and time.
+  return { canvas: renderStory(renderDesign(shots, design, 1)), dpi: null, filename: `${base}-story.png` }
 }
 
 /**
